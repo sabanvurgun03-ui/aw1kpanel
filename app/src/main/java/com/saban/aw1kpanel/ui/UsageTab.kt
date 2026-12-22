@@ -104,17 +104,17 @@ internal fun UsageTab(usage: UsageData?, trafficDays: List<TrafficDay> = emptyLi
     ) {
         item {
             SectionCard(brush = HeaderBrush) {
-                Text("Mobil veri · bugün", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
+                Text("Mobil veri · bugün", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     formatBytes(day.first + day.second),
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     "↓ ${formatBytes(day.first)} · ↑ ${formatBytes(day.second)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -201,15 +201,15 @@ private fun HeroStat(label: String, value: Pair<Long, Long>, modifier: Modifier 
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.16f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             .padding(12.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             formatBytes(value.first + value.second),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

@@ -21,7 +21,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,15 +52,13 @@ internal fun KHeader(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (icon != null || emoji != null) {
-            Box(
-                Modifier.size(42.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (icon != null) {
-                    Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(22.dp))
-                } else {
-                    Text(emoji!!, fontSize = 19.sp)
-                }
+            if (icon != null) {
+                IconTile(icon, tint)
+            } else {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) { Text(emoji!!, fontSize = 19.sp) }
             }
             Spacer(Modifier.width(12.dp))
         }
@@ -132,7 +129,7 @@ internal fun KTile(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = valueColor,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (sub != null) {
@@ -159,15 +156,15 @@ internal fun KGlassTile(label: String, value: String, modifier: Modifier = Modif
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.14f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Text(
             value,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -178,11 +175,10 @@ internal fun KGlassTile(label: String, value: String, modifier: Modifier = Modif
 @Composable
 internal fun KGroupLabel(text: String) {
     Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
+        text,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        letterSpacing = 1.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 6.dp, top = 6.dp),
     )
 }
@@ -214,13 +210,13 @@ internal fun KSwitchRow(
 
 /** Dokununca bir yere götüren satır (sağda ›). */
 @Composable
-internal fun KNavRow(title: String, desc: String?, onClick: () -> Unit, emoji: String? = null) {
+internal fun KNavRow(title: String, desc: String?, onClick: () -> Unit, icon: Int? = null) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (emoji != null) {
-            Text(emoji, fontSize = 20.sp)
+        if (icon != null) {
+            IconTile(icon)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -235,7 +231,7 @@ internal fun KNavRow(title: String, desc: String?, onClick: () -> Unit, emoji: S
 
 @Composable
 internal fun KDivider() {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** Seçmeli hap düğme (sekme / bant seçimi). */
@@ -248,8 +244,8 @@ internal fun KToggle(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) scheme.primary else scheme.surfaceVariant, tween(200), label = "kToggleBg")
-    val fg by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurfaceVariant, tween(200), label = "kToggleFg")
+    val bg by animateColorAsState(if (selected) ActionColor else scheme.surfaceVariant, tween(200), label = "kToggleBg")
+    val fg by animateColorAsState(if (selected) OnAction else scheme.onSurface, tween(200), label = "kToggleFg")
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -264,7 +260,9 @@ internal fun KToggle(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = fg,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         )
     }
 }

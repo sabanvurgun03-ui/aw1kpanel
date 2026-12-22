@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
@@ -96,7 +95,7 @@ internal fun SmartBandCard(state: UiState, vm: PanelViewModel) {
         KHeader(
             title = "Akıllı band seçimi",
             subtitle = "Bantları tek tek dener, en hızlısını seçer",
-            emoji = "⚡",
+            icon = R.drawable.ic_nav_speed,
             trailing = { KPill(if (useSpeed) "SPEEDTEST" else "SİNYAL") },
         )
         Text(
@@ -149,7 +148,7 @@ internal fun SmartBandCard(state: UiState, vm: PanelViewModel) {
 
         Spacer(Modifier.height(6.dp))
         if (busy) {
-            Button(
+            androidx.compose.material3.Button(
                 onClick = { vm.cancelBandScan() },
                 colors = ButtonDefaults.buttonColors(containerColor = Bad),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -161,7 +160,7 @@ internal fun SmartBandCard(state: UiState, vm: PanelViewModel) {
                 enabled = chosen.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(25.dp),
-            ) { Text("⚡ Taramayı başlat") }
+            ) { Text("Taramayı başlat") }
             if (chosen.isEmpty()) {
                 Text(
                     "En az bir bant seç.",

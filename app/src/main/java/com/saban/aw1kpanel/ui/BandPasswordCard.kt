@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,8 +37,8 @@ internal fun BandPasswordCard(settings: AppSettings, vm: PanelViewModel) {
         )
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.FilledTonalButton(onClick = { dialog = "set" }, modifier = Modifier.weight(1f)) {
-                Text(if (settings.bandLockProtected) "Değiştir" else "🔒 Şifre oluştur")
+            FilledTonalButton(onClick = { dialog = "set" }, modifier = Modifier.weight(1f)) {
+                Text(if (settings.bandLockProtected) "Değiştir" else "Şifre oluştur")
             }
             if (settings.bandLockProtected) {
                 OutlinedButton(onClick = { dialog = "remove" }, modifier = Modifier.weight(1f)) { Text("Kaldır", color = Bad) }

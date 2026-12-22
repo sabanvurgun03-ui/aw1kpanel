@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -95,7 +94,7 @@ private fun BandClassCard(cls: String, group: BandGroup, vm: PanelViewModel) {
         KHeader(
             title = className(cls),
             subtitle = if (sel.size == ids.size) "Kilit yok · tüm bantlar açık" else "${sel.size} / ${ids.size} bant seçili",
-            emoji = "📡",
+            icon = R.drawable.ic_nav_band,
             trailing = { if (changed) KPill("Değişti", Warn, dot = true) },
         )
         Spacer(Modifier.height(12.dp))

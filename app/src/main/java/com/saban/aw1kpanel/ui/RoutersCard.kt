@@ -1,5 +1,6 @@
 package com.saban.aw1kpanel.ui
 
+import com.saban.aw1kpanel.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,9 +36,9 @@ internal fun RoutersCard(state: UiState, vm: PanelViewModel) {
         KHeader(
             title = "Kayıtlı modemler",
             subtitle = "${state.routers.size} modem",
-            emoji = "📡",
+            icon = R.drawable.ic_modem,
             trailing = {
-                androidx.compose.material3.FilledTonalButton(onClick = { adding = true }) { Text("+ Ekle") }
+                FilledTonalButton(onClick = { adding = true }) { Text("+ Ekle") }
             },
         )
         Spacer(Modifier.height(10.dp))

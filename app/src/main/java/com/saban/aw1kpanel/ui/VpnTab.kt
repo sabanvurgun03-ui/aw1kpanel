@@ -1,5 +1,11 @@
 package com.saban.aw1kpanel.ui
 
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.text.style.TextOverflow
+import com.saban.aw1kpanel.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,10 +60,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -83,19 +86,16 @@ internal fun VpnTab(state: UiState, settings: AppSettings, vm: PanelViewModel) {
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().clickable { vm.setHideVpnData(!settings.hideVpnData) }.padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Sunucu adreslerini gizle", style = MaterialTheme.typography.bodyLarge)
-                Switch(checked = settings.hideVpnData, onCheckedChange = { vm.setHideVpnData(it) })
-            }
-        }
         if (settings.showKedi) {
             state.kediray?.let { k ->
                 item { KediCard(k, vm, settings.hideVpnData, state.kediPings, state.kediPinging, state.kediBusy) }
+            }
+        }
+        if (settings.showKedi && state.kediray == null) {
+            item {
+                SectionCard {
+                    KHeader("KediRay", "Durum henüz okunamadı. Modeme bağlantı ve KediRay kurulumu denetleniyor.", icon = R.drawable.ic_nav_vpn)
+                }
             }
         }
         if (!settings.showKedi && !settings.showXray) {
@@ -107,6 +107,9 @@ internal fun VpnTab(state: UiState, settings: AppSettings, vm: PanelViewModel) {
             }
         }
         if (settings.showXray) {
+        if (!settings.showKedi || state.kediray == null) {
+            item { KSwitchRow("Sunucu adreslerini gizle", null, settings.hideVpnData, vm::setHideVpnData, Modifier.padding(horizontal = 4.dp)) }
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("xDivine-Ray profilleri", style = MaterialTheme.typography.titleMedium)
@@ -305,88 +308,55 @@ private fun KediCard(
             val cur = latest
             upHist.add(if (cur.running) cur.uplinkRate.toFloat() else 0f)
             downHist.add(if (cur.running) cur.downlinkRate.toFloat() else 0f)
-            while (upHist.size > SPARK_POINTS) upHist.removeAt(0)
-            while (downHist.size > SPARK_POINTS) downHist.removeAt(0)
+            while (upHist.size > CHART_POINTS) upHist.removeAt(0)
+            while (downHist.size > CHART_POINTS) downHist.removeAt(0)
             delay(2500)
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Hero durum kartı
+        // Durum + canlı hız + başlat/durdur
         SectionCard(brush = HeaderBrush) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusDot(k.running)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text("KediRay", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
-                        Text(
-                            if (k.running) "Çalışıyor" else "Durdu",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
-                    }
+            val c = if (k.running) Good else Bad
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(58.dp).clip(CircleShape).background(c.copy(alpha = 0.16f)).border(2.dp, c, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(painterResource(R.drawable.ic_nav_vpn), null, tint = c, modifier = Modifier.size(28.dp)) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("KediRay", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    BigStatus(if (k.running) "Çalışıyor" else "Durdu", c, dot = false)
                 }
-                if (k.running) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            durFull(k.uptimeSeconds, 2),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                        )
-                    }
-                }
+                if (k.running) KPill(durFull(k.uptimeSeconds, 2))
             }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Column {
-                    Text("↓ İndirme", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
-                    Text(
-                        rateText(downShown.toLong()),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                }
-                Column {
-                    Text("↑ Yükleme", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
-                    Text(
-                        rateText(upShown.toLong()),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.9f),
-                    )
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LiveRate("İndirme", rateText(downShown.toLong()), R.drawable.ic_down, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                LiveRate("Yükleme", rateText(upShown.toLong()), R.drawable.ic_up, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(12.dp))
-            Sparkline(downHist, upHist, Modifier.fillMaxWidth().height(64.dp))
-        }
-
-        val busy = kediBusy
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LiveChart(downHist, upHist, Modifier.fillMaxWidth().padding(top = 8.dp).height(54.dp))
+            Spacer(Modifier.height(14.dp))
+            val busy = kediBusy
             if (busy != null) {
-                Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f).height(48.dp)) {
+                FilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(when (busy) { "start" -> "Başlatılıyor…"; "stop" -> "Durduruluyor…"; else -> "Yeniden başlatılıyor…" })
                 }
             } else if (k.running) {
-                FilledTonalButton(onClick = { vm.kedirayAction("restart") }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Yeniden başlat") }
-                OutlinedButton(onClick = { confirmStop = true }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Durdur", color = Bad) }
+                ButtonPair({ m ->
+                    FilledTonalButton(onClick = { vm.kedirayAction("restart") }, modifier = m.height(48.dp)) {
+                        Text("Yeniden başlat", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }, { m ->
+                    DangerButton("Durdur", { confirmStop = true }, m.height(48.dp), icon = R.drawable.ic_power)
+                })
             } else {
                 Button(onClick = { vm.kedirayAction("start") }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Başlat") }
             }
         }
+        KSwitchRow("Sunucu adreslerini gizle", null, hide, vm::setHideVpnData, Modifier.padding(horizontal = 4.dp))
 
         val allBusy = "all" in kediPinging
         Row(
@@ -396,7 +366,7 @@ private fun KediCard(
         ) {
             Text("Sunucular", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { vm.pingKedi(null) }, enabled = !allBusy) {
-                Text(if (allBusy) "Ölçülüyor…" else "⚡ Tümünü test et")
+                Text(if (allBusy) "Ölçülüyor…" else "Tümünü test et")
             }
         }
         k.nodes.forEachIndexed { i, n ->
@@ -426,35 +396,7 @@ private fun KediCard(
             shape = RoundedCornerShape(26.dp),
         ) { Text("+ Sunucu ekle") }
 
-        Surface(
-            onClick = { vm.openKediSettings() },
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) { Text("⚙", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("KediRay ayarları", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Genel, DNS, kararlılık, abonelik, gelişmiş",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        SectionCard { KNavRow("KediRay ayarları", "Genel, DNS, kararlılık, abonelik, gelişmiş", { vm.openKediSettings() }, icon = R.drawable.ic_nav_settings) }
     }
 
     if (sheetOpen) {
@@ -481,7 +423,7 @@ private fun KediCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
-                SheetAction("🔒 Sertifikayı sabitle", "Sunucu sertifikasını sabitler") {
+                SheetAction("Sertifikayı sabitle", "Sunucu sertifikasını sabitler") {
                     sheetOpen = false
                     vm.kediPin()
                 }
@@ -539,59 +481,6 @@ private fun KediCard(
     }
 }
 
-private const val SPARK_POINTS = 60
-
-@Composable
-private fun StatusDot(running: Boolean) {
-    val t = rememberInfiniteTransition(label = "pulse")
-    val a by t.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "pulseAlpha",
-    )
-    val base = if (running) Color(0xFF5BE584) else Color(0xFFFF7A7A)
-    Box(
-        Modifier
-            .size(14.dp)
-            .clip(CircleShape)
-            .background(base.copy(alpha = if (running) a else 1f)),
-    )
-}
-
-/** Gerçek hız geçmişi: dolgulu çizgi indirme, ince çizgi yükleme. */
-@Composable
-private fun Sparkline(down: List<Float>, up: List<Float>, modifier: Modifier) {
-    Canvas(modifier) {
-        val d = down.toList()
-        val u = up.toList()
-        val peak = maxOf(d.maxOrNull() ?: 0f, u.maxOrNull() ?: 0f, 1024f)
-        val w = size.width
-        val h = size.height
-        fun points(v: List<Float>): List<Offset> = v.mapIndexed { i, value ->
-            val x = w * (i + (SPARK_POINTS - v.size)) / (SPARK_POINTS - 1).toFloat()
-            val y = h - (value / peak) * h * 0.9f - 2f
-            Offset(x, y)
-        }
-        fun line(p: List<Offset>): Path = Path().apply {
-            p.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
-        }
-        if (d.size >= 2) {
-            val p = points(d)
-            val fill = line(p).apply {
-                lineTo(p.last().x, h)
-                lineTo(p.first().x, h)
-                close()
-            }
-            drawPath(fill, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)))
-            drawPath(line(p), Color.White, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-        if (u.size >= 2) {
-            drawPath(line(points(u)), Color.White.copy(alpha = 0.55f), style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
-}
-
 @Composable
 private fun NodeCard(
     n: KediNode,
@@ -610,36 +499,44 @@ private fun NodeCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val border by animateColorAsState(
-        if (active) scheme.primary else scheme.outline.copy(alpha = 0.35f),
+        if (active) scheme.primary else scheme.outlineVariant,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "nodeBorder",
     )
     val container by animateColorAsState(
-        if (active) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surface,
+        if (active) scheme.primary.copy(alpha = 0.14f).compositeOver(scheme.surface) else scheme.surface,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "nodeContainer",
     )
     Surface(
         onClick = onUse,
         enabled = !active,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = container,
-        border = BorderStroke(if (active) 2.dp else 1.dp, border),
+        border = BorderStroke(if (active) 1.5.dp else 1.dp, border),
         modifier = Modifier.fillMaxWidth().alpha(if (n.enabled) 1f else 0.6f),
     ) {
         Row(
-            Modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    n.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface,
-                )
-                if (active) {
-                    Text("● Aktif sunucu", style = MaterialTheme.typography.labelMedium, color = Good)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        n.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (active) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(Good))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Aktif", style = MaterialTheme.typography.labelMedium, color = Good, maxLines = 1)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(n.protocol, n.network, n.tls).filter { it.isNotEmpty() }.forEach { Chip(it) }
@@ -649,20 +546,14 @@ private fun NodeCard(
                     "${if (hide) maskHost(n.address) else n.address}:${n.port}",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = onPing,
-                        enabled = !pinging,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                        modifier = Modifier.height(34.dp),
-                    ) { Text("Ping") }
-                    KediPingBadge(ping, pinging)
+                if (ping?.tunnelMs != null && ping.rttMs != null && !pinging) {
+                    Text("Tünel ${ping.tunnelMs} ms", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
+            PingPill(ping, pinging, onPing)
             Box {
                 var menu by remember { mutableStateOf(false) }
                 Box(
@@ -687,38 +578,6 @@ private fun NodeCard(
                     )
                     DropdownMenuItem(text = { Text("Sil", color = Bad) }, onClick = { menu = false; onDelete() })
                 }
-            }
-        }
-    }
-}
-
-/**
- * KediRay panelindeki gibi: ana değer modemden sunucuya ağ gecikmesi (<60 ms yeşil, <150 sarı, üstü kırmızı);
- * yanında tünelden tam web isteği süresi. Sunucuya ulaşılamazsa "Hata".
- */
-@Composable
-private fun KediPingBadge(p: KediPing?, busy: Boolean) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    when {
-        busy -> Text("…", color = muted, fontWeight = FontWeight.Bold)
-        p == null -> return
-        p.rttMs == null && p.tunnelMs == null -> Text("Hata", color = Bad, fontWeight = FontWeight.Bold)
-        else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (p.rttMs != null) {
-                Text(
-                    "${p.rttMs} ms",
-                    color = if (p.rttMs < 60) Good else if (p.rttMs < 150) Warn else Bad,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            if (p.tunnelMs != null) {
-                Text(
-                    "tünel ${p.tunnelMs} ms",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (p.rttMs == null) {
-                        if (p.tunnelMs < 150) Good else if (p.tunnelMs < 400) Warn else Bad
-                    } else muted,
-                )
             }
         }
     }

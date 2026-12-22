@@ -14,7 +14,14 @@ Repo: sabanvurgun03-ui/aw1kpanel — her push'ta GitHub Actions sürüm (tag = s
 `ANDROID_HOME=/home/claude/android-sdk /opt/gradle/bin/gradle assembleDebug --max-workers=1 -q`
 Commit/zip öncesi `app/build`, `build`, `.gradle` sil.
 
+## Tasarım notları (0.65+)
+- Ortak katman `ui/Design.kt`: `Button`/`FilledTonalButton`/`Switch` material3'ün yerine geçer, sayfalarda material3'ten import etme. Renkler `Theme.kt` (`ActionColor`, `HeaderBrush` = öne çıkan kart zemini, üstüne beyaz değil `onSurface` yazı).
+- Gezinme `MainScreen.kt`: `TABS` (alt çubuk), `MORE_GROUPS` ("Daha fazla", sayfa 14), `trail` (geri yolu).
+- Simgeler çizgi vektör (`res/drawable/ic_*`); arayüzde emoji kullanma. Yazı tipi lisansları `licenses/`.
+- Görsel denetim: projenin geçici kopyasında Robolectric + Roborazzi ile `MainScreen` sahte `UiState` ile çizdirilir (depoya eklenmez).
+
 ## Yapılanlar (yeniden eskiye)
+- 0.65: Yeni görünüm (onaylı tasarım): alt gezinme çubuğu, Daha fazla sayfası, tüm sayfalarda ortak stil. Bulutta koyu/açık/turuncu tema, 320dp + 1.3 yazı ölçeği ve tablette çizdirilip bakıldı; telefonda doğrulanmadı.
 - 0.64: Hız testi geçmişinde satıra dokununca detay penceresi; satırlarda "Mbps" birimi.
 - 0.63: GitHub güncellemesinde SocketTimeout hatası: `UbusClient.call(longWait=true)` + `fileExecLong` (`kediray update install`, 180 sn).
 - 0.62: Hız testinde Durdur düğmesi (`stopSpeedTest`, rpcd `speedtest_stop`, KediRay 1.20.3).

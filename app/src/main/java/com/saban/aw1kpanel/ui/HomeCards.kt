@@ -1,5 +1,11 @@
 package com.saban.aw1kpanel.ui
 
+import com.saban.aw1kpanel.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -50,15 +56,6 @@ import com.saban.aw1kpanel.data.SystemState
 
 // ---- Ortak parçalar ------------------------------------------------------
 
-/** Yanıp sönen durum noktası (çalışıyorsa yeşil nabız, değilse sabit kırmızı). */
-@Composable
-private fun PulseDot(on: Boolean, size: Dp = 10.dp) {
-    val t = rememberInfiniteTransition(label = "nabiz")
-    val a by t.animateFloat(1f, 0.35f, infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "nabizA")
-    val c = if (on) Color(0xFF5BE584) else Color(0xFFFF7A7A)
-    Box(Modifier.size(size).clip(CircleShape).background(c.copy(alpha = if (on) a else 1f)))
-}
-
 /** Dairesel gösterge: yay [fraction] kadar dolar, ortasına [content] yazılır. */
 @Composable
 private fun RingGauge(
@@ -84,41 +81,6 @@ private fun RingGauge(
     }
 }
 
-/** Degrade kartın üstünde yarı saydam "cam" kutu. */
-@Composable
-private fun RowScope.GlassTile(label: String, value: String, arrow: String) {
-    Column(
-        Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text("$arrow $label", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.78f))
-        Text(
-            value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun GlassChip(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = Color.White,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.16f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
-}
-
 private fun homeTech(m: ModemState): String =
     if (m.carriers > 1 && m.networkMode.uppercase().startsWith("LTE") && !m.networkMode.contains("-A")) {
         "LTE-A (${m.carriers}CA)"
@@ -136,132 +98,119 @@ private fun homeDuration(s: Long): String = durFull(s)
 
 // ---- 1) Modem kartı --------------------------------------------------------
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun HomeModemCard(m: ModemState, error: String?) {
+internal fun HomeModemCard(m: ModemState, error: String?, linkAction: String?, rx: List<Float>, tx: List<Float>) {
+    val scheme = MaterialTheme.colorScheme
     val (statusText, statusColor) = when {
-        error != null -> "Bağlantı sorunu" to Color(0xFFFCA5A5)
-        m.connected -> "Normal" to Color(0xFF86EFAC)
-        else -> "Bağlı değil" to Color(0xFFFCA5A5)
+        linkAction != null -> linkAction to Warn
+        error != null -> "Bağlantı sorunu" to Bad
+        m.connected -> "Normal" to Good
+        else -> "Bağlı değil" to Bad
     }
     SectionCard(brush = HeaderBrush) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     m.operatorName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.9f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PulseDot(m.connected && error == null, 12.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        statusText,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = statusColor,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GlassChip(homeTech(m))
-                    if (m.cells.isNotEmpty()) GlassChip(m.cells.joinToString(" + ") { it.band })
+                BigStatus(statusText, statusColor)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    KPill(homeTech(m))
+                    if (m.cells.isNotEmpty()) KPill(m.cells.joinToString(" + ") { it.band })
                 }
             }
-            // Sinyal kalitesi halkası
-            RingGauge(
-                fraction = (m.signalPercent ?: 0) / 100f,
-                color = Color.White,
-                track = Color.White.copy(alpha = 0.18f),
-                size = 84.dp,
-                stroke = 8.dp,
-            ) {
+            Spacer(Modifier.width(10.dp))
+            RingGauge((m.signalPercent ?: 0) / 100f, scheme.primary, scheme.surfaceVariant, 92.dp, 9.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        m.signalPercent?.let { "%$it" } ?: "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                    Text("sinyal", fontSize = 11.sp, color = Color.White.copy(alpha = 0.75f))
+                    Text(m.signalPercent?.let { "%$it" } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    Text("sinyal", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 }
             }
         }
         if (error != null) {
-            Text(error, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFCA5A5), modifier = Modifier.padding(top = 6.dp))
+            Text(error, style = MaterialTheme.typography.bodySmall, color = Bad, modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassTile("İndirme", m.rxRate, "↓")
-            GlassTile("Yükleme", m.txRate, "↑")
+        KDivider()
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LiveRate("İndirme", m.rxRate, R.drawable.ic_down, scheme.primary, Modifier.weight(1f))
+            LiveRate("Yükleme", m.txRate, R.drawable.ic_up, scheme.tertiary, Modifier.weight(1f))
         }
-        val extra = listOfNotNull(
-            m.temperature.takeIf { it.isNotBlank() && it != "—" }?.let { "🌡 $it" },
-            m.connSeconds?.takeIf { it > 0 }?.let { "Bağlantı ${homeDuration(it)}" },
-        )
-        if (extra.isNotEmpty()) {
+        LiveChart(rx, tx, Modifier.fillMaxWidth().padding(top = 8.dp).height(54.dp), floor = 100_000f)
+        m.connSeconds?.takeIf { it > 0 }?.let {
             Text(
-                extra.joinToString("  ·  "),
+                "Bağlantı süresi ${durFull(it)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.75f),
-                modifier = Modifier.padding(top = 10.dp, start = 2.dp),
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
 }
 
-// ---- 2) Sistem kartı ------------------------------------------------------
+@Composable
+internal fun LiveRate(label: String, value: String, icon: Int, tint: Color, modifier: Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ValueUnit(value, 21)
+    }
+}
+
+/** Hız testi + yeniden bağlan / yeniden başlat kısayolları. */
+@Composable
+internal fun HomeQuickActions(onRedial: () -> Unit, onReboot: () -> Unit, busy: Boolean, onSpeedTest: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(onClick = onSpeedTest, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            Icon(painterResource(R.drawable.ic_nav_speed), null, Modifier.size(19.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Hız testi", fontWeight = FontWeight.SemiBold)
+        }
+        LinkButtons(onRedial, onReboot, busy)
+    }
+}
+
+// ---- 2) Sistem -------------------------------------------------------------
 
 @Composable
-internal fun HomeSystemCard(s: SystemState?, d: com.saban.aw1kpanel.data.SysDetails? = null) {
-    val scheme = MaterialTheme.colorScheme
+internal fun HomeSystemCard(s: SystemState?, d: com.saban.aw1kpanel.data.SysDetails?, temperature: String) {
     var details by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    SectionCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Sistem", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (s != null) {
-                Text(
-                    "Yük %.2f".format(s.load1),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(scheme.surfaceVariant)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        if (s == null) {
-            Text("Okunuyor…", color = scheme.onSurfaceVariant)
-            return@SectionCard
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-            val cpu = s.cpuPercent ?: 0
-            GaugeBlock("CPU", s.cpuPercent?.let { "%$it" } ?: "—", cpu / 100f, loadColor(cpu), null)
-            GaugeBlock(
-                "Bellek", "%${s.memPercent}", s.memPercent / 100f, loadColor(s.memPercent),
-                "${s.memUsed / 1_048_576} / ${s.memTotal / 1_048_576} MB",
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        KGroupLabel("Sistem")
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val cpu = s?.cpuPercent
+            StatCard(
+                "CPU", cpu?.let { "%$it" } ?: "—", Modifier.weight(1f).fillMaxHeight(),
+                bar = (cpu ?: 0) / 100f, barColor = loadColor(cpu ?: 0), sub = s?.let { "Yük %.2f".format(it.load1) } ?: "Okunuyor…",
             )
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
-                Box(
-                    Modifier.size(78.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("⏱", fontSize = 26.sp)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(durFull(s.uptimeSeconds, 2), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text("Çalışma süresi", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-            }
+            StatCard(
+                "Bellek", s?.let { "%${it.memPercent}" } ?: "—", Modifier.weight(1f).fillMaxHeight(),
+                bar = (s?.memPercent ?: 0) / 100f, barColor = loadColor(s?.memPercent ?: 0),
+                sub = s?.let { "${it.memUsed / 1_048_576} / ${it.memTotal / 1_048_576} MB" } ?: "Okunuyor…",
+            )
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("Sıcaklık", temperature.ifBlank { "—" }, Modifier.weight(1f).fillMaxHeight())
+            StatCard("Çalışma süresi", s?.let { durFull(it.uptimeSeconds, 2) } ?: "—", Modifier.weight(1f).fillMaxHeight())
         }
         if (d != null) {
             TextButton(onClick = { details = !details }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(if (details) "Detayları gizle ▴" else "Detaylar ▾")
+                Text(if (details) "Sistem ayrıntılarını gizle" else "Sistem ayrıntıları")
             }
-            androidx.compose.animation.AnimatedVisibility(visible = details) {
-                SysDetailsBlock(d)
-            }
+            androidx.compose.animation.AnimatedVisibility(visible = details) { SectionCard { SysDetailsBlock(d) } }
         }
     }
 }
@@ -340,19 +289,6 @@ private fun loadColor(p: Int): Color = when {
     else -> Bad
 }
 
-@Composable
-private fun GaugeBlock(label: String, value: String, fraction: Float, color: Color, sub: String?) {
-    val scheme = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
-        RingGauge(fraction, color, scheme.surfaceVariant, 78.dp, 8.dp) {
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Text(sub ?: " ", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-    }
-}
-
 // ---- 3) VPN kartı --------------------------------------------------------
 
 /**
@@ -365,54 +301,49 @@ internal fun HomeVpnCard(state: UiState, vm: PanelViewModel, onOpenVpn: () -> Un
     val k = state.kediray
     val v = state.vpn
     val connected = v?.connected == true
+    val count = k?.nodes?.count { it.enabled } ?: state.profiles.size
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     SectionCard {
-        // Başlık
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) { Text("🛡", fontSize = 20.sp) }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenVpn),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val c = if (connected) Good else if (v == null) scheme.onSurfaceVariant else Bad
+            IconTile(R.drawable.ic_nav_vpn, c, c.copy(alpha = 0.16f), 46.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "VPN" + (v?.provider?.let { " · $it" } ?: ""),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = scheme.onSurfaceVariant,
+                    listOfNotNull(v?.provider ?: "VPN", v?.profileName?.takeIf { connected && it.isNotBlank() && it != "—" }).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PulseDot(connected)
-                    Spacer(Modifier.width(8.dp))
+                Text(
+                    when { v == null -> "Durum okunamadı"; connected -> "Bağlı"; else -> "Bağlı değil" },
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = c, maxLines = 1,
+                )
+                if (connected) {
                     Text(
-                        when {
-                            v == null -> "Durum okunamadı"
-                            connected -> "Bağlı"
-                            else -> "Bağlı değil"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (connected) Good else if (v == null) scheme.onSurfaceVariant else Bad,
+                        "↓ ${homeRate(v!!.downlinkRate)}  ↑ ${homeRate(v.uplinkRate)}",
+                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            if (connected) {
-                Text(
-                    durFull(v!!.uptimeSeconds, 2),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(scheme.surfaceVariant)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+            if (connected) KPill(durFull(v!!.uptimeSeconds, 2), scheme.onSurfaceVariant)
+            Icon(painterResource(R.drawable.ic_chevron), "VPN sayfasını aç", tint = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+        }
+        if (count > 0) {
+            Spacer(Modifier.height(10.dp))
+            FilledTonalButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                Text(if (open) "Sunucuları gizle" else "Sunucu değiştir ($count)")
             }
         }
+        if (!open) return@SectionCard
 
         // Sunucu seçimi + ping
         if (k != null) {
             val nodes = k.nodes.filter { it.enabled }
             if (nodes.isNotEmpty()) {
                 val allBusy = "all" in state.kediPinging
-                SectionHeader("Sunucu", if (allBusy) "Ölçülüyor…" else "⚡ Tümünü test et", !allBusy) { vm.pingKedi(null) }
+                SectionHeader("Sunucu", if (allBusy) "Ölçülüyor…" else "Tümünü test et", !allBusy) { vm.pingKedi(null) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     nodes.forEach { n ->
                         ServerRow(
@@ -444,11 +375,6 @@ internal fun HomeVpnCard(state: UiState, vm: PanelViewModel, onOpenVpn: () -> Un
                 }
             }
         }
-
-        Spacer(Modifier.height(4.dp))
-        TextButton(onClick = onOpenVpn, modifier = Modifier.align(Alignment.End)) {
-            Text("Düzenle ve ayarlar ›")
-        }
     }
 }
 
@@ -468,20 +394,6 @@ private fun SectionHeader(title: String, action: String?, enabled: Boolean, onAc
     }
 }
 
-@Composable
-private fun SpeedTile(label: String, value: String, modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceVariant.copy(alpha = 0.7f))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-    }
-}
-
 /** Dokununca o sunucuya geçer; sağdaki rozete dokununca ping ölçer. */
 @Composable
 private fun ServerRow(
@@ -495,7 +407,7 @@ private fun ServerRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val bg by animateColorAsState(
-        if (active) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surfaceVariant.copy(alpha = 0.45f),
+        if (active) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceVariant.copy(alpha = 0.45f),
         tween(250), label = "satirBg",
     )
     Surface(
@@ -539,8 +451,9 @@ private fun ServerRow(
     }
 }
 
+/** Ping rozeti: dokununca ölçer; ağ gecikmesi <60 ms yeşil, <150 sarı, üstü kırmızı. */
 @Composable
-private fun PingPill(p: KediPing?, busy: Boolean, onClick: () -> Unit) {
+internal fun PingPill(p: KediPing?, busy: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val ms = p?.rttMs ?: p?.tunnelMs
     val (text, color) = when {

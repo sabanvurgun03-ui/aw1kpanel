@@ -1,5 +1,7 @@
 package com.saban.aw1kpanel.ui
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,14 +20,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -151,61 +150,29 @@ private fun WifiHero(state: UiState, wifi: List<WifiNetwork>, settings: AppSetti
     val on = wifi.filter { it.enabled }
     val total = on.sumOf { w -> state.wifiClients.count { it.section == w.section } }
     val g = state.guest
+    val scheme = MaterialTheme.colorScheme
     SectionCard(brush = HeaderBrush) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Wi-Fi", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.78f))
+                BigStatus("$total cihaz", scheme.onSurface, dot = false)
                 Text(
-                    if (on.isNotEmpty()) "${on.size} ağ yayında" else "Yayın kapalı",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    if (on.isNotEmpty()) "Wi-Fi ile bağlı · ${on.size} ağ yayında" else "Wi-Fi yayını kapalı",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
                 )
             }
-            Box(
-                Modifier.size(78.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$total", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("cihaz", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            wifi.take(2).forEach { w ->
-                val n = state.wifiClients.count { it.section == w.section }
-                KGlassTile(
-                    w.ssid.ifEmpty { "(adsız)" },
-                    if (w.enabled) "$n cihaz" else "Kapalı",
-                    Modifier.weight(1f),
-                )
-            }
-            KGlassTile(
-                "Misafir",
+            KPill(
                 when {
-                    g == null || !g.exists -> "Yok"
-                    g.enabled -> "Açık"
-                    else -> "Kapalı"
+                    g == null || !g.exists -> "Misafir yok"
+                    g.enabled -> "Misafir açık"
+                    else -> "Misafir kapalı"
                 },
-                Modifier.weight(1f),
+                if (g?.enabled == true) Good else scheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        // IP / MAC gizleme: degrade kart içinde küçük anahtar
-        Surface(
-            onClick = { vm.setHideDeviceData(!settings.hideDeviceData) },
-            shape = RoundedCornerShape(50),
-            color = Color.White.copy(alpha = if (settings.hideDeviceData) 0.24f else 0.12f),
-        ) {
-            Text(
-                (if (settings.hideDeviceData) "🙈 IP / MAC gizli" else "👁 IP / MAC görünür") + "  ·  değiştir",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
+        Spacer(Modifier.height(8.dp))
+        KDivider()
+        KSwitchRow("IP ve MAC adreslerini gizle", null, settings.hideDeviceData, vm::setHideDeviceData)
     }
 }
 
@@ -223,12 +190,7 @@ private fun NetworkCard(
     val band = bandOf(w, clients)
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(
-                icon = R.drawable.ic_nav_wifi,
-                tint = if (w.enabled) scheme.primary else scheme.onSurfaceVariant,
-                background = if (w.enabled) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceVariant,
-                size = 48,
-            )
+            IconTile(R.drawable.ic_nav_wifi, if (w.enabled) scheme.primary else scheme.onSurfaceVariant, size = 46.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -244,18 +206,28 @@ private fun NetworkCard(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KTile("Frekans", band ?: "—", Modifier.weight(1f))
-            KTile("Güvenlik", "🔒 " + encryptionLabel(w.encryption), Modifier.weight(1f))
-            KTile("Cihaz", if (w.enabled) "${clients.size}" else "—", Modifier.weight(0.7f))
+            PlainStat("Frekans", band ?: "—", Modifier.weight(1f))
+            PlainStat("Güvenlik", encryptionLabel(w.encryption), Modifier.weight(1.3f))
+            PlainStat("Cihaz", if (w.enabled) "${clients.size}" else "—", Modifier.weight(0.7f))
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("⚙  Ayarlar") }
-            if (w.enabled) {
-                FilledTonalButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
-                    Text("Cihazlar (${clients.size}) " + if (open) "▴" else "▾")
-                }
+        val edit: @Composable (Modifier) -> Unit = { m ->
+            FilledTonalButton(onClick = onEdit, modifier = m.height(44.dp)) {
+                Icon(painterResource(R.drawable.ic_nav_settings), null, Modifier.size(17.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Ayarlar", maxLines = 1)
             }
+        }
+        if (w.enabled) {
+            ButtonPair(edit, { m ->
+                FilledTonalButton(onClick = onOpen, modifier = m.height(44.dp)) {
+                    Icon(painterResource(R.drawable.ic_nav_devices), null, Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (open) "Cihazları gizle" else "Cihazları gör", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            })
+        } else {
+            edit(Modifier.fillMaxWidth())
         }
         AnimatedVisibility(visible = w.enabled && open) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -444,7 +416,7 @@ private fun GuestCard(state: UiState, vm: PanelViewModel) {
                 g.enabled -> "Yayında · ana ağdan ayrı"
                 else -> "Kapalı"
             },
-            icon = R.drawable.ic_nav_wifi,
+            icon = R.drawable.ic_phone,
             tint = if (g?.enabled == true) Good else scheme.primary,
             trailing = if (g != null && g.exists) {
                 { Switch(checked = g.enabled, onCheckedChange = { vm.saveGuest(it, g.ssid, g.key) }) }

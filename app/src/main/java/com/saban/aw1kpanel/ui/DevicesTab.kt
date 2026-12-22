@@ -28,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -130,24 +129,16 @@ private fun LiveBox(client: com.saban.aw1kpanel.data.WifiClient?, rate: Pair<Flo
     }
 }
 
-@Composable
-private fun DeviceStat(label: String, count: Int, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.16f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
-        Text("$count", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun DevicesTab(state: UiState, settings: AppSettings, vm: PanelViewModel) {
     var revealed by remember { mutableStateOf(setOf<String>()) }
     var blockTarget by remember { mutableStateOf<Device?>(null) }
+    // Açık kart: null = henüz seçilmedi (ilk cihaz açık), "" = hepsi kapalı.
+    var openKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.devices.isNotEmpty()) {
+        if (openKey == null) openKey = state.devices.firstOrNull()?.let { it.mac + it.ip }
+    }
     val owner = LocalLifecycleOwner.current
 
     // Sayfa görünürken Wi-Fi istemci sayaçlarını 3 sn'de bir okuyup anlık hızı hesapla.
@@ -169,75 +160,78 @@ internal fun DevicesTab(state: UiState, settings: AppSettings, vm: PanelViewMode
             val directN = state.devices.count { it.mode == "direct" }
             val blockN = state.devices.count { it.mode == "block" || it.mac.uppercase() in state.blocked }
             SectionCard(brush = HeaderBrush) {
-                Text("Bağlı cihazlar", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
-                Text(
-                    "${state.devices.size}",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Spacer(Modifier.height(12.dp))
+                BigStatus("${state.devices.size} cihaz", MaterialTheme.colorScheme.onSurface, dot = false)
+                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DeviceStat("VPN", vpnN, Modifier.weight(1f))
-                    DeviceStat("Direkt", directN, Modifier.weight(1f))
-                    DeviceStat("Engelli", blockN, Modifier.weight(1f))
+                    PlainStat("VPN", "$vpnN", Modifier.weight(1f), big = true)
+                    PlainStat("Direkt", "$directN", Modifier.weight(1f), big = true)
+                    PlainStat("Engelli", "$blockN", Modifier.weight(1f), big = true)
                 }
+                Spacer(Modifier.height(8.dp))
+                KDivider()
+                KSwitchRow("IP ve MAC adreslerini gizle", null, settings.hideDeviceData, vm::setHideDeviceData)
             }
         }
-        item {
-            SectionCard {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        CardTitle(R.drawable.ic_nav_devices, "Bağlı cihazlar (${state.devices.size})")
-                        Text(
-                            "IP ve MAC adreslerini gizle; bir cihaza dokununca o cihazın bilgisi açılır.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = settings.hideDeviceData, onCheckedChange = vm::setHideDeviceData)
-                }
-            }
-        }
+        if (state.devices.isEmpty()) item { Text("Bağlı cihaz bulunamadı.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         state.shares?.let { s -> item { DeviceDonutCard(s) } }
         items(state.devices, key = { it.mac + it.ip }) { d ->
             val blocked = d.mac.uppercase() in state.blocked
             val show = !settings.hideDeviceData || d.mac in revealed
+            val key = d.mac + d.ip
+            val open = openKey == key
+            val client = state.wifiClients.firstOrNull { c -> c.mac.equals(d.mac, true) }
+            val rate = state.ipRates[d.ip] ?: state.deviceRates[d.mac.uppercase()]
             SectionCard {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            revealed = if (d.mac in revealed) revealed - d.mac else revealed + d.mac
-                        },
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { openKey = if (open) "" else key },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconBadge(
-                        icon = if (blocked) R.drawable.ic_block else R.drawable.ic_nav_devices,
-                        tint = if (blocked) Bad else MaterialTheme.colorScheme.primary,
-                        background = (if (blocked) Bad else MaterialTheme.colorScheme.primary).copy(alpha = 0.14f),
+                    IconTile(
+                        if (blocked) R.drawable.ic_block else if (client != null) R.drawable.ic_phone else R.drawable.ic_nav_devices,
+                        if (blocked) Bad else MaterialTheme.colorScheme.primary,
+                        if (blocked) Bad.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
                     )
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             d.hostname.ifEmpty { "(adsız cihaz)" },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                         Text(
-                            (if (show) d.ip else maskIp(d.ip)) + " · " + (if (show) d.mac else maskMac(d.mac)),
+                            listOfNotNull(client?.band?.takeIf { it.isNotBlank() }, rate?.let { "↓ ${devRate(it.first)}" }, if (show) d.ip else maskIp(d.ip)).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                    if (blocked) Chip("Engelli", Bad)
+                    Spacer(Modifier.width(8.dp))
+                    when {
+                        blocked -> KPill("Engelli", Bad)
+                        d.mode == "direct" -> KPill("Direkt", Warn)
+                        d.mode == "block" -> KPill("İnternetsiz", Bad)
+                        else -> KPill("VPN")
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
+                if (open) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "MAC " + if (show) d.mac else maskMac(d.mac),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (settings.hideDeviceData) {
+                        TextButton(onClick = { revealed = if (d.mac in revealed) revealed - d.mac else revealed + d.mac }) { Text(if (show) "Gizle" else "Göster") }
+                    }
+                }
                 Text(
                     "Bağlı süre: " + ((state.wifiClients.firstOrNull { c -> c.mac.equals(d.mac, true) }?.secs ?: d.connectedSecs)?.let { fmtDuration(it) } ?: "—"),
                     style = MaterialTheme.typography.bodySmall,
@@ -251,15 +245,13 @@ internal fun DevicesTab(state: UiState, settings: AppSettings, vm: PanelViewMode
                 )
                 Spacer(Modifier.height(8.dp))
                 Text("İnternet yönü", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("vpn" to "VPN", "direct" to "Direkt", "block" to "İnternetsiz").forEach { (m, label) ->
-                        FilterChip(
-                            selected = d.mode == m,
-                            onClick = { if (d.mode != m) vm.setDeviceMode(d, m) },
-                            label = { Text(label, maxLines = 1) },
-                        )
+                        KToggle(label, d.mode == m, { if (d.mode != m) vm.setDeviceMode(d, m) }, modifier = Modifier.weight(if (m == "block") 1.35f else 1f))
                     }
                 }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     when (d.mode) {
                         "direct" -> "İnternete VPN'siz, kendi hattından çıkar."
@@ -278,12 +270,14 @@ internal fun DevicesTab(state: UiState, settings: AppSettings, vm: PanelViewMode
                         color = Bad,
                     )
                 } else {
-                    OutlinedButton(onClick = { blockTarget = d }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Bad)) { Text("Wi-Fi'den engelle") }
+                    DangerButton("Wi-Fi'den engelle", { blockTarget = d }, Modifier.fillMaxWidth().height(46.dp))
                     Text(
                         "Cihaz Wi-Fi ağına hiç bağlanamaz.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
                     )
+                }
                 }
             }
         }

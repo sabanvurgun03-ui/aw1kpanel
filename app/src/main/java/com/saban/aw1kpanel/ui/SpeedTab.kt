@@ -1,5 +1,9 @@
 package com.saban.aw1kpanel.ui
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
+import com.saban.aw1kpanel.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -22,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,26 +75,44 @@ private fun SpeedGauge(value: Float, label: String, accent: Color) {
     val scheme = MaterialTheme.colorScheme
     val anim by animateFloatAsState(value, tween(600), label = "gauge")
     val frac = gaugeFrac(anim)
-    val track = scheme.onSurface.copy(alpha = 0.10f)
-    Box(
-        Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f),
+    val track = scheme.surfaceVariant
+    val start = ActionColor
+    val knob = Color.White
+    // 270° yayın altı boş kaldığından kutu kareden kısa; yazı yayın merkezine hizalanır.
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f / 0.88f),
         contentAlignment = Alignment.Center,
     ) {
+        val shift = maxWidth * 0.06f
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = size.minDimension * 0.075f
-            val d = size.minDimension - stroke * 2
-            val tl = Offset((size.width - d) / 2f, (size.height - d) / 2f)
+            val stroke = size.width * 0.06f
+            val m = stroke
+            val d = size.width - m * 2
+            val tl = Offset(m, m)
             val sz = Size(d, d)
-            drawArc(track, 135f, 270f, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
+            val c = Offset(size.width / 2f, m + d / 2f)
+            val st = Stroke(stroke, cap = StrokeCap.Round)
+            drawArc(track, 135f, 270f, false, tl, sz, style = st)
             if (frac > 0.003f) {
-                drawArc(accent.copy(alpha = 0.22f), 135f, 270f * frac, false, tl, sz, style = Stroke(stroke * 1.9f, cap = StrokeCap.Round))
-                drawArc(accent, 135f, 270f * frac, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
+                val brush = Brush.linearGradient(listOf(start, accent), Offset(0f, size.height), Offset(size.width, 0f))
+                drawArc(brush, 135f, 270f * frac, false, tl, sz, style = st)
+                val a = Math.toRadians((135f + 270f * frac).toDouble())
+                val p = Offset(c.x + (d / 2f * kotlin.math.cos(a)).toFloat(), c.y + (d / 2f * kotlin.math.sin(a)).toFloat())
+                drawCircle(knob, stroke * 0.62f, p)
+                drawCircle(start, stroke * 0.28f, p)
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.offset(y = shift), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-            Text(fmtSpeed(anim), fontSize = 54.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface, maxLines = 1)
-            Text("Mbps", style = MaterialTheme.typography.titleSmall, color = accent, fontWeight = FontWeight.SemiBold)
+            Text(
+                fmtSpeed(anim), fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 56.sp, lineHeight = 62.sp,
+                letterSpacing = (-1.5).sp, color = scheme.onSurface, maxLines = 1,
+            )
+            Text("Mbps", style = MaterialTheme.typography.titleSmall, color = scheme.primary, fontWeight = FontWeight.SemiBold)
+        }
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.72f), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("0", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text("1000", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
         }
     }
 }
@@ -180,6 +201,7 @@ internal fun SpeedTab(state: UiState, vm: PanelViewModel) {
                     if (where.isNotBlank()) "Modemden · $where" else "Modemin kendi internet hızı",
                     style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
@@ -218,19 +240,19 @@ internal fun SpeedTab(state: UiState, vm: PanelViewModel) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KTile("↓ İNDİRME", fmtSpeed(shownDown) + if (shownDown != null) " Mbps" else "", Modifier.weight(1f), valueColor = downC)
-                    KTile("↑ YÜKLEME", fmtSpeed(shownUp) + if (shownUp != null) " Mbps" else "", Modifier.weight(1f), valueColor = upC)
+                    StatCard("İndirme", fmtSpeed(shownDown) + if (shownDown != null) " Mbps" else "", Modifier.weight(1f), valueColor = downC, icon = R.drawable.ic_down)
+                    StatCard("Yükleme", fmtSpeed(shownUp) + if (shownUp != null) " Mbps" else "", Modifier.weight(1f), valueColor = upC, icon = R.drawable.ic_up)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KTile("PİNG", fmtMs(shownPing), Modifier.weight(1f))
-                    KTile("TİTREŞİM", fmtMs(shownJit), Modifier.weight(1f))
+                    StatCard("Ping", fmtMs(shownPing), Modifier.weight(1f))
+                    StatCard("Titreşim", fmtMs(shownJit), Modifier.weight(1f))
                 }
             }
         }
         if (state.speedHistory.size >= 2) {
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(scheme.surfaceVariant.copy(alpha = 0.45f)).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.surface).border(1.dp, scheme.outlineVariant, RoundedCornerShape(20.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,7 +283,7 @@ internal fun SpeedTab(state: UiState, vm: PanelViewModel) {
         }
         items(state.speedHistory, key = { it.ts }) { r ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceVariant.copy(alpha = 0.55f))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(scheme.surface).border(1.dp, scheme.outlineVariant, RoundedCornerShape(18.dp))
                     .clickable { detail = r }
                     .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

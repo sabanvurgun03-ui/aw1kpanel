@@ -22,7 +22,7 @@ import com.saban.aw1kpanel.R
 
 private const val SUPPORT_URL = "https://buymeacoffee.com/sabanvurgun"
 
-internal const val APP_VERSION = "0.64"
+internal const val APP_VERSION = "0.65"
 
 private val APP_FEATURES = listOf(
     "Operatör, ağ tipi (LTE-A / CA) ve sinyal yüzdesi, anlık hız",
@@ -55,12 +55,12 @@ internal fun AboutTab(kediray: com.saban.aw1kpanel.data.KediState? = null) {
                             "AW1K Panel",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = androidx.compose.ui.graphics.Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             "Sürüm $APP_VERSION · KediRay ile uyumlu",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -100,7 +100,7 @@ internal fun AboutTab(kediray: com.saban.aw1kpanel.data.KediState? = null) {
                     modifier = Modifier.clickable { uri.openUri(SUPPORT_URL) },
                 )
                 Spacer(Modifier.height(10.dp))
-                androidx.compose.material3.Button(
+                Button(
                     onClick = { uri.openUri(SUPPORT_URL) },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),

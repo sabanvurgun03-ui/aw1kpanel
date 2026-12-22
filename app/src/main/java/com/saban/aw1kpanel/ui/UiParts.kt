@@ -42,7 +42,7 @@ internal fun IconBadge(icon: Int, tint: Color, background: Color, size: Int = 44
     Box(
         Modifier
             .size(size.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape((size * 0.32f).dp))
             .background(background),
         contentAlignment = Alignment.Center,
     ) {
