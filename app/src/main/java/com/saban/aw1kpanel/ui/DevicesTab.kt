@@ -173,7 +173,7 @@ internal fun DevicesTab(state: UiState, settings: AppSettings, vm: PanelViewMode
             }
         }
         if (state.devices.isEmpty()) item { Text("Bağlı cihaz bulunamadı.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        state.shares?.let { s -> item { DeviceShareCard(s) } }
+        state.shares?.let { s -> item { DeviceDonutCard(s) } }
         items(state.devices, key = { it.mac + it.ip }) { d ->
             val blocked = d.mac.uppercase() in state.blocked
             val show = !settings.hideDeviceData || d.mac in revealed
