@@ -117,6 +117,10 @@ data class UiState(
     val usage: UsageData? = null,
     val editor: ProfileEditorState? = null,
     val wifiEditor: WifiDetail? = null,
+    /** Düzenleyicideki radyonun seçenekleri (null = okunuyor), kayıt sürüyor mu, son hata. */
+    val wifiOptions: com.saban.aw1kpanel.data.WifiOptions? = null,
+    val wifiSaving: Boolean = false,
+    val wifiError: String? = null,
     val pings: Map<String, PingResult> = emptyMap(),
     val pinging: Set<String> = emptySet(),
     /** KediRay düğümlerinin son ping sonucu (düğüm bölümü -> sonuç); [kediPinging] ölçülenler, "all" tümünü ölçerken. */
@@ -894,7 +898,9 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val d = repo.wifiDetail(section)
-                _state.update { it.copy(wifiEditor = d) }
+                _state.update { it.copy(wifiEditor = d, wifiOptions = null, wifiSaving = false, wifiError = null) }
+                val o = repo.wifiOptions(d.radio)
+                _state.update { if (it.wifiEditor?.section == section) it.copy(wifiOptions = o) else it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -908,16 +914,22 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveWifi(d: WifiDetail) {
+        val old = _state.value.wifiEditor
+        _state.update { it.copy(wifiSaving = true, wifiError = null) }
         viewModelScope.launch {
             try {
-                repo.saveWifi(d)
-                _state.update { it.copy(wifiEditor = null, message = "Wi-Fi ayarları uygulandı; Wi-Fi birkaç saniye yeniden başlar") }
+                repo.saveWifi(
+                    d,
+                    clearPower = d.txpower.isEmpty() && !old?.txpower.isNullOrEmpty(),
+                    clearCountry = d.country.isEmpty() && !old?.country.isNullOrEmpty(),
+                )
+                _state.update { it.copy(wifiEditor = null, wifiSaving = false, message = "Wi-Fi ayarları uygulandı; Wi-Fi birkaç saniye yeniden başlar") }
                 delay(6000)
                 refreshSlow()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(message = friendly(e)) }
+                _state.update { if (it.wifiEditor != null) it.copy(wifiSaving = false, wifiError = friendly(e)) else it.copy(message = friendly(e)) }
             }
         }
     }

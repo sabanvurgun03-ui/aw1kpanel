@@ -352,7 +352,6 @@ fun MainScreen(state: UiState, settings: AppSettings, vm: PanelViewModel) {
                         }
                     }
                 }
-                state.wifiEditor?.let { WifiEditor(it, onSave = vm::saveWifi, onClose = vm::closeWifiEditor) }
                 AnimatedContent(
                     targetState = page,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -390,6 +389,15 @@ fun MainScreen(state: UiState, settings: AppSettings, vm: PanelViewModel) {
                 }
             }
         }
+    }
+    // Tam ekran: sayfanın ve alt çubuğun üstünde açılır.
+    state.wifiEditor?.let { d ->
+        WifiEditor(
+            d, state.wifiOptions,
+            others = state.wifi.filter { it.radio == d.radio && it.section != d.section && it.enabled }.map { it.ssid },
+            saving = state.wifiSaving, error = state.wifiError,
+            onSave = vm::saveWifi, onClose = vm::closeWifiEditor,
+        )
     }
 }
 

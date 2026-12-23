@@ -147,6 +147,13 @@ data class WifiDetail(
     val country: String,
 )
 
+/** Radyonun bildirdiği seçenekler; okunamayan liste boş kalır. */
+data class WifiOptions(
+    val channels: List<Int> = emptyList(),
+    val htmodes: List<String> = emptyList(),
+    val powers: List<Int> = emptyList(),
+)
+
 /** VPN profili ping sonucu; [ms] null ise başarısız. */
 data class PingResult(val ms: Int?)
 

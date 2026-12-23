@@ -614,8 +614,25 @@ class PanelRepository(private val client: UbusClient) {
         )
     }
 
+    /** Kanal, genişlik ve güç seçenekleri: LuCI'nin kullandığı iwinfo/luci-rpc çağrıları. */
+    suspend fun wifiOptions(radio: String): WifiOptions {
+        suspend fun list(method: String): List<JSONObject> = try {
+            val a = client.call("iwinfo", method, JSONObject().put("device", radio)).optJSONArray("results")
+            (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+        val modes = try {
+            val a = client.call("luci-rpc", "getWirelessDevices").optJSONObject(radio)?.optJSONObject("iwinfo")?.optJSONArray("htmodes")
+            (0 until (a?.length() ?: 0)).map { a!!.optString(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+        return WifiOptions(
+            channels = list("freqlist").filter { !it.optBoolean("restricted") }.map { it.optInt("channel") }.filter { it > 0 }.distinct().sorted(),
+            htmodes = modes,
+            powers = list("txpowerlist").map { it.optInt("dbm") }.distinct().sorted(),
+        )
+    }
+
     /** Ağ ve radyo ayarlarını yazar. Radyo ayarları aynı radyodaki diğer ağları da etkiler. */
-    suspend fun saveWifi(d: WifiDetail) {
+    suspend fun saveWifi(d: WifiDetail, clearPower: Boolean = false, clearCountry: Boolean = false) {
         val iface = JSONObject()
             .put("ssid", d.ssid)
             .put("encryption", d.encryption)
@@ -632,6 +649,14 @@ class PanelRepository(private val client: UbusClient) {
             if (radio.length() > 0) {
                 client.call("uci", "set", JSONObject().put("config", "wireless").put("section", d.radio).put("values", radio))
             }
+        }
+        // Boş bırakılan alan "varsayılan" demek: eski değer yapılandırmadan silinir.
+        val drop = listOfNotNull("txpower".takeIf { clearPower }, "country".takeIf { clearCountry })
+        if (d.radio.isNotEmpty() && drop.isNotEmpty()) {
+            client.call(
+                "uci", "delete",
+                JSONObject().put("config", "wireless").put("section", d.radio).put("options", org.json.JSONArray(drop)),
+            )
         }
         client.call("uci", "apply", JSONObject().put("rollback", false))
     }
