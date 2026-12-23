@@ -21,6 +21,7 @@ Commit/zip öncesi `app/build`, `build`, `.gradle` sil.
 - Görsel denetim: projenin geçici kopyasında Robolectric + Roborazzi ile `MainScreen` sahte `UiState` ile çizdirilir (depoya eklenmez).
 
 ## Yapılanlar (yeniden eskiye)
+- 0.66: Ana sayfadaki sinyal halkası yerine çentikli kadran (`ui/HomeCards.kt` `SignalDial`, `signalLevel`): renk ve durum yazısı yüzdeye göre (80/60/40/20 eşikleri), yazı boyutu dp'ye bağlı (büyük yazı ayarında taşmaz). Yüzde hesabı değişmedi. Telefonda doğrulanmadı.
 - 0.65: Yeni görünüm (onaylı tasarım): alt gezinme çubuğu, Daha fazla sayfası, tüm sayfalarda ortak stil. Bulutta koyu/açık/turuncu tema, 320dp + 1.3 yazı ölçeği ve tablette çizdirilip bakıldı; telefonda doğrulanmadı.
 - 0.64: Hız testi geçmişinde satıra dokununca detay penceresi; satırlarda "Mbps" birimi.
 - 0.63: GitHub güncellemesinde SocketTimeout hatası: `UbusClient.call(longWait=true)` + `fileExecLong` (`kediray update install`, 180 sn).

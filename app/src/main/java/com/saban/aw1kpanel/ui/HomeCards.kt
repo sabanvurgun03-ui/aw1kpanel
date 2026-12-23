@@ -43,7 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -53,31 +55,79 @@ import com.saban.aw1kpanel.data.KediNode
 import com.saban.aw1kpanel.data.KediPing
 import com.saban.aw1kpanel.data.ModemState
 import com.saban.aw1kpanel.data.SystemState
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 // ---- Ortak parçalar ------------------------------------------------------
 
-/** Dairesel gösterge: yay [fraction] kadar dolar, ortasına [content] yazılır. */
+/** Sinyal yüzdesinin sözlü karşılığı ve rengi. */
 @Composable
-private fun RingGauge(
-    fraction: Float,
-    color: Color,
-    track: Color,
-    size: Dp,
-    stroke: Dp,
-    content: @Composable () -> Unit,
-) {
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(700), label = "halka")
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+private fun signalLevel(p: Int?): Pair<String, Color> = when {
+    p == null -> "Ölçülmedi" to MaterialTheme.colorScheme.onSurfaceVariant
+    p >= 80 -> "Çok iyi" to Good
+    p >= 60 -> "İyi" to Good
+    p >= 40 -> "Orta" to Warn
+    p >= 20 -> "Zayıf" to Bad
+    else -> "Çok zayıf" to Bad
+}
+
+/**
+ * Sinyal kadranı: çentikler [percent] kadar yanar; renk sinyalin iyi / orta / zayıf oluşuna göre değişir.
+ * Son yanan çentik uzundur (ibre gibi), ortada yüzde ve durum yazar.
+ */
+@Composable
+private fun SignalDial(percent: Int?, size: Dp) {
+    val scheme = MaterialTheme.colorScheme
+    val (word, target) = signalLevel(percent)
+    val color by animateColorAsState(target, tween(700), label = "sinyalRengi")
+    val f by animateFloatAsState((percent ?: 0).coerceIn(0, 100) / 100f, tween(900), label = "sinyal")
+    val off = scheme.onSurface.copy(alpha = 0.13f)
+    // Yazı ölçeği büyütülse de yazılar kadranın içinde kalsın: boyutlar dp'ye bağlı.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    fun fixed(v: Float) = with(density) { (size * v).toSp() }
+    Box(
+        Modifier.size(size).clearAndSetSemantics {
+            contentDescription = if (percent == null) "Sinyal ölçülmedi" else "Sinyal yüzde $percent, $word"
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
-            val s = stroke.toPx()
-            val st = Stroke(width = s, cap = StrokeCap.Round)
-            val inset = s / 2
-            val arcSize = androidx.compose.ui.geometry.Size(this.size.width - s, this.size.height - s)
-            val tl = androidx.compose.ui.geometry.Offset(inset, inset)
-            drawArc(track, 135f, 270f, false, tl, arcSize, style = st)
-            if (f > 0f) drawArc(color, 135f, 270f * f, false, tl, arcSize, style = st)
+            val n = 31
+            val r = this.size.minDimension / 2
+            val w = r * 0.075f
+            val lit = if (f <= 0f) 0 else (f * n).roundToInt().coerceIn(1, n)
+            for (i in 0 until n) {
+                val a = Math.toRadians(135.0 + 270.0 * i / (n - 1))
+                val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
+                val outer = r - w / 2
+                val inner = r * if (i == lit - 1) 0.70f else 0.80f
+                // başa doğru hafif soluklaşır, uçta tam renk
+                val c = if (i < lit) color.copy(alpha = 0.45f + 0.55f * (i + 1) / lit) else off
+                drawLine(c, center + dir * inner, center + dir * outer, w, StrokeCap.Round)
+            }
         }
-        content()
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                percent?.let { "%$it" } ?: "—",
+                style = MaterialTheme.typography.titleLarge,
+                fontSize = fixed(0.235f), lineHeight = fixed(0.27f),
+                fontWeight = FontWeight.ExtraBold, maxLines = 1,
+            )
+            Text(
+                word,
+                style = MaterialTheme.typography.labelMedium,
+                fontSize = fixed(0.115f), lineHeight = fixed(0.15f),
+                fontWeight = FontWeight.SemiBold, color = color, maxLines = 1,
+            )
+        }
+        Text(
+            "sinyal",
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = fixed(0.1f), lineHeight = fixed(0.12f),
+            color = scheme.onSurfaceVariant, maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -129,12 +179,7 @@ internal fun HomeModemCard(m: ModemState, error: String?, linkAction: String?, r
                 }
             }
             Spacer(Modifier.width(10.dp))
-            RingGauge((m.signalPercent ?: 0) / 100f, scheme.primary, scheme.surfaceVariant, 92.dp, 9.dp) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(m.signalPercent?.let { "%$it" } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                    Text("sinyal", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                }
-            }
+            SignalDial(m.signalPercent, 108.dp)
         }
         if (error != null) {
             Text(error, style = MaterialTheme.typography.bodySmall, color = Bad, modifier = Modifier.padding(top = 6.dp))
