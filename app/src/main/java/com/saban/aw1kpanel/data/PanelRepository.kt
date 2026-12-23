@@ -787,15 +787,16 @@ class PanelRepository(private val client: UbusClient) {
         val r = fileExec("/usr/bin/kediray", "stats")
         val o = JSONObject(r.optString("stdout").trim())
         val arr = o.optJSONArray("devices") ?: return null
-        val list = mutableListOf<DeviceShare>()
-        for (i in 0 until arr.length()) {
-            val d = arr.getJSONObject(i)
-            val t = d.optJSONObject("today") ?: continue
+        fun shareList(a: JSONArray) = (0 until a.length()).mapNotNull { i ->
+            val d = a.getJSONObject(i)
+            val t = d.optJSONObject("today") ?: return@mapNotNull null
             val name = d.optString("name").ifEmpty { d.optString("ip") }
-            list += DeviceShare(name, d.optString("ip"), t.optLong("rx") + t.optLong("tx"), t.optLong("rx"), t.optLong("tx"))
+            DeviceShare(name, d.optString("ip"), t.optLong("rx") + t.optLong("tx"), t.optLong("rx"), t.optLong("tx"), d.optString("mac").uppercase())
         }
-        val ot = o.optJSONObject("others")?.optJSONObject("today")
-        val shares = DeviceShares(list, if (ot != null) ot.optLong("rx") + ot.optLong("tx") else 0L)
+        val others = o.optJSONObject("others")
+        val oRx = others?.optJSONObject("today")?.optLong("rx") ?: 0L
+        val oTx = others?.optJSONObject("today")?.optLong("tx") ?: 0L
+        val shares = DeviceShares(shareList(arr), oRx + oTx, oRx, oTx, others?.optJSONArray("list")?.let(::shareList).orEmpty())
         val days = mutableListOf<TrafficDay>()
         o.optJSONArray("days")?.let { a ->
             for (i in 0 until a.length()) {

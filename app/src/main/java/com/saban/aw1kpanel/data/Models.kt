@@ -63,7 +63,7 @@ data class Device(
 
 /** Bir cihazın bugünkü toplam (indirme + yükleme) veri kullanımı; KediRay sayaçlarından. */
 /** [rx] cihaza gelen (indirme), [tx] cihazdan giden (yükleme) bugünkü bayt; [bytes] ikisinin toplamı. */
-data class DeviceShare(val name: String, val ip: String, val bytes: Long, val rx: Long = 0L, val tx: Long = 0L)
+data class DeviceShare(val name: String, val ip: String, val bytes: Long, val rx: Long = 0L, val tx: Long = 0L, val mac: String = "")
 
 /** Bir günün KediRay sayacı: VPN ve direkt çıkan trafik (indirme/yükleme). */
 data class TrafficDay(val day: String, val vpnRx: Long, val vpnTx: Long, val dirRx: Long, val dirTx: Long)
@@ -71,8 +71,17 @@ data class TrafficDay(val day: String, val vpnRx: Long, val vpnTx: Long, val dir
 /** `kediray stats` çıktısından: cihaz payları + son 30 günün VPN/direkt dökümü. */
 data class KediStats(val shares: DeviceShares, val days: List<TrafficDay>)
 
-/** Cihaz payları: listedeki cihazlar + ağdan ayrılmış cihazların bugünkü toplamı. */
-data class DeviceShares(val devices: List<DeviceShare>, val othersBytes: Long)
+/**
+ * Cihaz payları: bağlı cihazlar + ağdan ayrılmış cihazların bugünkü toplamı. [left] ayrılanların tek tek dökümüdür
+ * (KediRay 1.22.3+); eski sürümde boş gelir, yalnızca toplam bilinir.
+ */
+data class DeviceShares(
+    val devices: List<DeviceShare>,
+    val othersBytes: Long,
+    val othersRx: Long = 0L,
+    val othersTx: Long = 0L,
+    val left: List<DeviceShare> = emptyList(),
+)
 
 data class VpnState(
     val connected: Boolean,
