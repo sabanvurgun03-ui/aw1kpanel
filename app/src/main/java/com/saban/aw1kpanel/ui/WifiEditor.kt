@@ -121,7 +121,7 @@ internal fun WifiEditor(
         if (needsKey && key != initial.key) add("Şifre değişti")
         if (enc != initial.encryption) add("Güvenlik: " + (ENCRYPTIONS.firstOrNull { it.first == enc }?.second ?: enc))
         if (hidden != initial.hidden) add(if (hidden) "Ağ adı gizlenecek" else "Ağ adı görünür olacak")
-        if (isolate != initial.isolate) add(if (isolate) "Cihazlar birbirini görmeyecek" else "Cihazlar birbirini görebilecek")
+        if (isolate != initial.isolate) add("İstemci yalıtımı: " + if (isolate) "açık" else "kapalı")
         if (edited.channel != initial.channel) add("Kanal: ${channelLabel(edited.channel)}")
         if (edited.htmode != initial.htmode) add("Genişlik: ${modeLabel(edited.htmode)}")
         if (edited.txpower != initial.txpower) add("Verici gücü: ${powerLabel(edited.txpower)}")
@@ -181,7 +181,7 @@ internal fun WifiEditor(
                         Spacer(Modifier.height(8.dp))
                         KSwitchRow("Ağ adını gizle", "Ağ listelerde görünmez, adı elle yazılır", hidden, { hidden = it })
                         KDivider()
-                        KSwitchRow("Cihazları birbirinden ayır", "Bu ağdaki cihazlar birbirine erişemez", isolate, { isolate = it })
+                        KSwitchRow("İstemci yalıtımı", "Açıkken bu Wi-Fi ağındaki cihazlar birbirine erişemez, internet etkilenmez", isolate, { isolate = it })
                     }
 
                     // Güvenlik

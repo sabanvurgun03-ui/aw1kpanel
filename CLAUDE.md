@@ -21,6 +21,7 @@ Commit/zip öncesi `app/build`, `build`, `.gradle` sil.
 - Görsel denetim: projenin geçici kopyasında Robolectric + Roborazzi ile `MainScreen` sahte `UiState` ile çizdirilir (depoya eklenmez).
 
 ## Yapılanlar (yeniden eskiye)
+- 0.68: Wi-Fi ayarlarında anahtarın adı yine "İstemci yalıtımı" (kullanıcı isteği), altında kısa açıklama.
 - 0.67: Wi-Fi ayarları tam ekran (`ui/WifiEditor.kt`): seçenekler `PanelRepository.wifiOptions` ile (ubus `iwinfo freqlist/txpowerlist`, `luci-rpc getWirelessDevices` → `iwinfo.htmodes`; `device` = radyo adı), boş liste gelirse yazı kutusu. Boş verici gücü/ülke `uci delete` ile silinir. Bulutta çizdirildi; modemde doğrulanmadı.
 - 0.66: Ana sayfadaki sinyal halkası yerine çentikli kadran (`ui/HomeCards.kt` `SignalDial`, `signalLevel`): renk ve durum yazısı yüzdeye göre (80/60/40/20 eşikleri), yazı boyutu dp'ye bağlı (büyük yazı ayarında taşmaz). Yüzde hesabı değişmedi. Telefonda doğrulanmadı.
 - 0.65: Yeni görünüm (onaylı tasarım): alt gezinme çubuğu, Daha fazla sayfası, tüm sayfalarda ortak stil. Bulutta koyu/açık/turuncu tema, 320dp + 1.3 yazı ölçeği ve tablette çizdirilip bakıldı; telefonda doğrulanmadı.
