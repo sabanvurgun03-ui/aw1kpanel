@@ -116,6 +116,8 @@ data class UiState(
     val activeProfileId: String? = null,
     val usage: UsageData? = null,
     val editor: ProfileEditorState? = null,
+    val editorSaving: Boolean = false,
+    val editorError: String? = null,
     val wifiEditor: WifiDetail? = null,
     /** Düzenleyicideki radyonun seçenekleri (null = okunuyor), kayıt sürüyor mu, son hata. */
     val wifiOptions: com.saban.aw1kpanel.data.WifiOptions? = null,
@@ -957,7 +959,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         }
         val parsed = LinkParser.parse(link)
         if (parsed != null) {
-            _state.update { it.copy(editor = ProfileEditorState(null, parsed.toString(2))) }
+            _state.update { it.copy(editorSaving = false, editorError = null, editor = ProfileEditorState(null, parsed.toString(2))) }
         } else {
             importProfile(link)
         }
@@ -1045,7 +1047,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val raw = repo.vpnProfileRaw(id)
-                _state.update { it.copy(editor = ProfileEditorState(id, raw.toString(2))) }
+                _state.update { it.copy(editorSaving = false, editorError = null, editor = ProfileEditorState(id, raw.toString(2))) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1069,7 +1071,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             .put("fingerprint", "chrome")
             .put("path", "")
             .put("header_type", "none")
-        _state.update { it.copy(editor = ProfileEditorState(null, template.toString(2))) }
+        _state.update { it.copy(editorSaving = false, editorError = null, editor = ProfileEditorState(null, template.toString(2))) }
     }
 
     fun closeEditor() {
@@ -1079,6 +1081,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     /** Düzenleyiciden gelen JSON'u modeme yazar; başarılıysa düzenleyiciyi kapatır. */
     fun saveEditor(json: String) {
         val editing = _state.value.editor ?: return
+        _state.update { it.copy(editorSaving = true, editorError = null) }
         viewModelScope.launch {
             try {
                 val obj = JSONObject(json)
@@ -1093,8 +1096,9 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update {
                     it.copy(
                         editor = null,
+                        editorSaving = false,
                         message = when {
-                            editing.kind == "kediray" -> "Düğüm kaydedildi"
+                            editing.kind == "kediray" -> "Sunucu kaydedildi"
                             editing.id != null -> "Profil kaydedildi"
                             else -> "Profil eklendi"
                         },
@@ -1105,7 +1109,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(message = friendly(e)) }
+                _state.update { if (it.editor != null) it.copy(editorSaving = false, editorError = friendly(e)) else it.copy(message = friendly(e)) }
             }
         }
     }
@@ -1116,7 +1120,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val raw = repo.kediNodeRaw(section)
-                _state.update { it.copy(editor = ProfileEditorState(section, raw.toString(2), "kediray")) }
+                _state.update { it.copy(editorSaving = false, editorError = null, editor = ProfileEditorState(section, raw.toString(2), "kediray")) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1127,7 +1131,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openNewKediNode() {
         val t = JSONObject()
-            .put("remarks", "Yeni düğüm")
+            .put("remarks", "Yeni sunucu")
             .put("protocol", "vless")
             .put("address", "")
             .put("port", "443")
@@ -1139,7 +1143,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             .put("fp", "chrome")
             .put("insecure", "0")
             .put("enabled", "1")
-        _state.update { it.copy(editor = ProfileEditorState(null, t.toString(2), "kediray")) }
+        _state.update { it.copy(editorSaving = false, editorError = null, editor = ProfileEditorState(null, t.toString(2), "kediray")) }
     }
 
     fun useKediNode(section: String, name: String) {
@@ -1247,7 +1251,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setKediNodeEnabled(section: String, on: Boolean) =
-        act(if (on) "Düğüm açıldı; yeniden başlatınca geçerli olur" else "Düğüm kapatıldı; yeniden başlatınca geçerli olur") {
+        act(if (on) "Sunucu etkinleştirildi; yeniden başlatınca geçerli olur" else "Sunucu devre dışı; yeniden başlatınca geçerli olur") {
             repo.kediSetNodeEnabled(section, on)
         }
 
@@ -1255,7 +1259,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         repo.kediMoveNode(section, up, steps)
     }
 
-    fun deleteKediNode(section: String) = act("Düğüm silindi") { repo.kediDeleteNode(section) }
+    fun deleteKediNode(section: String) = act("Sunucu silindi") { repo.kediDeleteNode(section) }
 
     fun blockDevice(d: Device, block: Boolean) {
         viewModelScope.launch {

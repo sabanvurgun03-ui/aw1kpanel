@@ -44,7 +44,6 @@ internal fun RoutersCard(state: UiState, vm: PanelViewModel) {
         Spacer(Modifier.height(10.dp))
         state.routers.forEachIndexed { i, r ->
             val active = r.id == state.activeRouterId
-            var menu by remember { mutableStateOf(false) }
             if (i > 0) KDivider()
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -64,12 +63,10 @@ internal fun RoutersCard(state: UiState, vm: PanelViewModel) {
                 if (!active) {
                     OutlinedButton(onClick = { vm.connectRouter(r.id) }) { Text("Bağlan") }
                 }
-                androidx.compose.foundation.layout.Box {
-                    TextButton(onClick = { menu = true }) { Text("⋮", style = MaterialTheme.typography.titleMedium) }
-                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        androidx.compose.material3.DropdownMenuItem(text = { Text("Düzenle") }, onClick = { menu = false; editing = r })
-                        androidx.compose.material3.DropdownMenuItem(text = { Text("Sil", color = Bad) }, onClick = { menu = false; deleting = r })
-                    }
+                KMenu { close ->
+                    KMenuItem("Düzenle", R.drawable.ic_edit) { close(); editing = r }
+                    KMenuDivider()
+                    KMenuItem("Sil", R.drawable.ic_delete, danger = true) { close(); deleting = r }
                 }
             }
         }

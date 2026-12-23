@@ -391,6 +391,9 @@ fun MainScreen(state: UiState, settings: AppSettings, vm: PanelViewModel) {
         }
     }
     // Tam ekran: sayfanın ve alt çubuğun üstünde açılır.
+    state.editor?.let { ed ->
+        ProfileEditor(ed, saving = state.editorSaving, saveError = state.editorError, onSave = vm::saveEditor, onClose = vm::closeEditor)
+    }
     state.wifiEditor?.let { d ->
         WifiEditor(
             d, state.wifiOptions,

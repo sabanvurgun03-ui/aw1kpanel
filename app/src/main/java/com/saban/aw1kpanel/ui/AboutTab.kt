@@ -22,7 +22,7 @@ import com.saban.aw1kpanel.R
 
 private const val SUPPORT_URL = "https://buymeacoffee.com/sabanvurgun"
 
-internal const val APP_VERSION = "0.68"
+internal const val APP_VERSION = "0.69"
 
 private val APP_FEATURES = listOf(
     "Operatör, ağ tipi (LTE-A / CA) ve sinyal yüzdesi, anlık hız",
@@ -30,7 +30,7 @@ private val APP_FEATURES = listOf(
     "CPU, bellek ve çalışma süresi; modemi yeniden başlatma",
     "Wi-Fi ağlarını açıp kapatma, ad / şifre / kanal düzenleme",
     "Bağlı cihazlar, IP ve MAC gizleme, cihaz engelleme",
-    "KediRay ve xDivine-Ray VPN durumu, düğüm / profil yönetimi",
+    "KediRay ve xDivine-Ray VPN durumu, sunucu / profil yönetimi",
     "KediRay / Xray günlüğü: hata gruplama ve ne yapmalı önerileri",
     "KediRay güncellemesi GitHub'dan: denetle, modem indirip SHA256 ile doğrulayıp kurar",
     "Temalar: açık/koyu mod, hazır temalar, kendi renklerin ve bağlantıdan içe alma",

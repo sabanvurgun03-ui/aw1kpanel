@@ -1,5 +1,6 @@
 package com.saban.aw1kpanel.ui
 
+import com.saban.aw1kpanel.R
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -27,8 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -237,7 +236,6 @@ private fun CustomRow(
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clickable { onSelect() }.padding(start = 18.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -246,13 +244,11 @@ private fun CustomRow(
         Spacer(Modifier.width(12.dp))
         Text(t.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-        Box {
-            TextButton(onClick = { menu = true }) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Düzenle") }, onClick = { menu = false; onEdit() })
-                DropdownMenuItem(text = { Text("Bağlantıyı kopyala") }, onClick = { menu = false; onShare() })
-                DropdownMenuItem(text = { Text("Sil", color = Bad) }, onClick = { menu = false; onDelete() })
-            }
+        KMenu { close ->
+            KMenuItem("Düzenle", R.drawable.ic_edit) { close(); onEdit() }
+            KMenuItem("Bağlantıyı kopyala", R.drawable.ic_link) { close(); onShare() }
+            KMenuDivider()
+            KMenuItem("Sil", R.drawable.ic_delete, danger = true) { close(); onDelete() }
         }
     }
 }

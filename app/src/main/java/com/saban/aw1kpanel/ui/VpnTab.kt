@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -179,19 +177,10 @@ internal fun VpnTab(state: UiState, settings: AppSettings, vm: PanelViewModel) {
                         enabled = p.id !in state.pinging,
                     ) { Text("Ping") }
                     PingBadge(state.pings[p.id], p.id in state.pinging)
-                    Box {
-                        var menu by remember { mutableStateOf(false) }
-                        TextButton(onClick = { menu = true }) { Text("⋮") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Düzenle") },
-                                onClick = { menu = false; vm.openProfileEditor(p.id) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sil", color = Bad) },
-                                onClick = { menu = false; deleteTarget = p },
-                            )
-                        }
+                    KMenu { close ->
+                        KMenuItem("Düzenle", R.drawable.ic_edit) { close(); vm.openProfileEditor(p.id) }
+                        KMenuDivider()
+                        KMenuItem("Sil", R.drawable.ic_delete, danger = true) { close(); deleteTarget = p }
                     }
                 }
             }
@@ -199,9 +188,6 @@ internal fun VpnTab(state: UiState, settings: AppSettings, vm: PanelViewModel) {
         }
     }
 
-    state.editor?.let { ed ->
-        ProfileEditor(initial = ed, onSave = vm::saveEditor, onClose = vm::closeEditor)
-    }
 
     if (state.kediSettingsOpen) {
         KediSettingsScreen(
@@ -413,7 +399,7 @@ private fun KediCard(
                     sheetOpen = false
                     addLinkOpen = true
                 }
-                SheetAction("Elle düğüm ekle", "Alanları kendin doldur") {
+                SheetAction("Elle sunucu ekle", "Alanları kendin doldur") {
                     sheetOpen = false
                     vm.openNewKediNode()
                 }
@@ -459,7 +445,7 @@ private fun KediCard(
     deleteNode?.let { n ->
         AlertDialog(
             onDismissRequest = { deleteNode = null },
-            title = { Text("Düğüm silinsin mi?") },
+            title = { Text("Sunucu silinsin mi?") },
             text = { Text("\"${n.name}\" kalıcı olarak silinir. Değişiklik KediRay yeniden başlayınca geçerli olur.") },
             confirmButton = {
                 TextButton(onClick = { vm.deleteKediNode(n.section); deleteNode = null }) { Text("Sil") }
@@ -554,30 +540,14 @@ private fun NodeCard(
                 }
             }
             PingPill(ping, pinging, onPing)
-            Box {
-                var menu by remember { mutableStateOf(false) }
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).clickable { menu = true },
-                    contentAlignment = Alignment.Center,
-                ) { Text("⋮", style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Düzenle") }, onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(
-                        text = { Text(if (n.enabled) "Kapat" else "Aç") },
-                        onClick = { menu = false; onToggle() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("▲ Yukarı taşı") },
-                        enabled = canUp,
-                        onClick = { menu = false; onMove(true) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("▼ Aşağı taşı") },
-                        enabled = canDown,
-                        onClick = { menu = false; onMove(false) },
-                    )
-                    DropdownMenuItem(text = { Text("Sil", color = Bad) }, onClick = { menu = false; onDelete() })
-                }
+            KMenu("${n.name} seçenekleri") { close ->
+                KMenuItem("Düzenle", R.drawable.ic_edit) { close(); onEdit() }
+                KMenuItem(if (n.enabled) "Devre dışı bırak" else "Etkinleştir", R.drawable.ic_power) { close(); onToggle() }
+                KMenuDivider()
+                KMenuItem("Yukarı taşı", R.drawable.ic_up, enabled = canUp) { close(); onMove(true) }
+                KMenuItem("Aşağı taşı", R.drawable.ic_down, enabled = canDown) { close(); onMove(false) }
+                KMenuDivider()
+                KMenuItem("Sil", R.drawable.ic_delete, danger = true) { close(); onDelete() }
             }
         }
     }

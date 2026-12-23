@@ -1,5 +1,12 @@
 package com.saban.aw1kpanel.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -175,6 +182,142 @@ internal fun ButtonPair(first: @Composable (Modifier) -> Unit, second: @Composab
         }
     }
 }
+
+// ---- Üç nokta menüsü ------------------------------------------------------
+
+/** Üç nokta düğmesi ve açılan menü. [content] içinde [KMenuItem] kullanılır; seçince menü kendiliğinden kapanır. */
+@Composable
+internal fun KMenu(description: String = "Seçenekler", content: @Composable (close: () -> Unit) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = description) { open = true },
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_more), description, tint = scheme.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
+        androidx.compose.material3.DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = scheme.surface,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            shadowElevation = 12.dp,
+            modifier = Modifier.widthIn(min = 210.dp).padding(horizontal = 6.dp),
+        ) { content { open = false } }
+    }
+}
+
+@Composable
+internal fun KMenuItem(text: String, icon: Int, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val c = if (danger) Bad else scheme.onSurface
+    val a = if (enabled) 1f else 0.38f
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background((if (danger) Bad.copy(alpha = 0.14f) else scheme.surfaceVariant).copy(alpha = if (danger) 0.14f else a)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(icon), null, tint = (if (danger) Bad else scheme.primary).copy(alpha = a), modifier = Modifier.size(18.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = c.copy(alpha = a), maxLines = 2)
+    }
+}
+
+@Composable
+internal fun KMenuDivider() =
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+// ---- Tam ekran düzenleyici -------------------------------------------------
+
+/** Başlık + geri, kaydırılan içerik, altta sabit Vazgeç / [saveLabel]. Sayfanın ve alt çubuğun üstünü kaplar. */
+@Composable
+internal fun EditorFrame(
+    title: String,
+    subtitle: String,
+    saveLabel: String,
+    saveEnabled: Boolean,
+    saving: Boolean,
+    savingLabel: String,
+    error: String?,
+    onSave: () -> Unit,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.activity.compose.BackHandler { if (!saving) onClose() }
+    Surface(Modifier.fillMaxSize(), color = scheme.background) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        onClick = onClose, enabled = !saving, shape = RoundedCornerShape(14.dp), color = scheme.surface,
+                        border = BorderStroke(1.dp, scheme.outlineVariant), modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_back), "Kapat", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (subtitle.isNotEmpty()) {
+                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content,
+                )
+                if (error != null) Text(error, color = Bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilledTonalButton(onClick = onClose, enabled = !saving, modifier = Modifier.weight(1f).height(50.dp)) { Text("Vazgeç") }
+                    Button(onClick = onSave, enabled = saveEnabled && !saving, modifier = Modifier.weight(1.4f).height(50.dp)) {
+                        if (saving) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(if (saving) savingLabel else saveLabel, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Seçeneklerden biri seçilen düğme sırası; sığmayınca alt satıra geçer. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun Choices(items: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { (v, l) -> KToggle(l, v == selected, { onPick(v) }) }
+    }
+}
+
+@Composable
+internal fun FieldLabel(text: String, value: String? = null) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (value != null) Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+internal fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) =
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text("Değişiklikler silinsin mi?") },
+        text = { Text("Yaptığın değişiklikler kaydedilmedi.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDiscard) { Text("Sil ve çık") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onKeep) { Text("Düzenlemeye dön") } },
+    )
 
 // ---- Kartlar -------------------------------------------------------------
 

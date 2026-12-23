@@ -1362,7 +1362,7 @@ class PanelRepository(private val client: UbusClient) {
     /** Bir KediRay düğümünün düz (metin) alanları; düzenleyiciye verilir. */
     suspend fun kediNodeRaw(section: String): JSONObject {
         val values = client.call("uci", "get", JSONObject().put("config", "kediray").put("section", section))
-            .optJSONObject("values") ?: throw UbusException("Düğüm okunamadı")
+            .optJSONObject("values") ?: throw UbusException("Sunucu okunamadı")
         val out = JSONObject()
         values.keys().forEach { k ->
             val v = values.opt(k)

@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -312,7 +310,6 @@ private fun ClientRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val name = dev?.hostname?.takeIf { it.isNotBlank() } ?: "Bilinmeyen cihaz"
-    var menu by remember { mutableStateOf(false) }
     Surface(
         onClick = onReveal,
         shape = RoundedCornerShape(18.dp),
@@ -360,18 +357,13 @@ private fun ClientRow(
                         Text("${c.signal} dBm", fontSize = 10.sp, color = signalColor(c.signal))
                     }
                 }
-                Box {
-                    TextButton(onClick = { menu = true }) { Text("⋮", style = MaterialTheme.typography.titleMedium) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (blocked) {
-                            DropdownMenuItem(text = { Text("Engeli kaldır") }, onClick = { menu = false; onUnblock() })
-                        } else {
-                            DropdownMenuItem(text = { Text("Wi-Fi'dan engelle", color = Bad) }, onClick = { menu = false; onBlock() })
-                        }
-                        DropdownMenuItem(
-                            text = { Text(if (hide) "IP / MAC göster" else "IP / MAC gizle") },
-                            onClick = { menu = false; onReveal() },
-                        )
+                KMenu { close ->
+                    KMenuItem(if (hide) "IP / MAC göster" else "IP / MAC gizle", R.drawable.ic_eye) { close(); onReveal() }
+                    KMenuDivider()
+                    if (blocked) {
+                        KMenuItem("Engeli kaldır", R.drawable.ic_nav_wifi) { close(); onUnblock() }
+                    } else {
+                        KMenuItem("Wi-Fi'dan engelle", R.drawable.ic_block, danger = true) { close(); onBlock() }
                     }
                 }
             }

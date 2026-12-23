@@ -21,6 +21,7 @@ Commit/zip öncesi `app/build`, `build`, `.gradle` sil.
 - Görsel denetim: projenin geçici kopyasında Robolectric + Roborazzi ile `MainScreen` sahte `UiState` ile çizdirilir (depoya eklenmez).
 
 ## Yapılanlar (yeniden eskiye)
+- 0.69: Sunucu düzenleyici (`ui/ProfileEditor.kt`): alanlar/koşullar LuCI `status.js` FIELDS ile aynı, orada değişirse burada da güncelle; seçim değişince gizlenen alan boş kaydedilir. Ortak parçalar `Design.kt`: `EditorFrame` (tam ekran düzenleyici, Wi-Fi ayarları da kullanır), `KMenu`/`KMenuItem` (üç nokta), `Choices`. Modemde doğrulanmadı.
 - 0.68: Wi-Fi ayarlarında anahtarın adı yine "İstemci yalıtımı" (kullanıcı isteği), altında kısa açıklama.
 - 0.67: Wi-Fi ayarları tam ekran (`ui/WifiEditor.kt`): seçenekler `PanelRepository.wifiOptions` ile (ubus `iwinfo freqlist/txpowerlist`, `luci-rpc getWirelessDevices` → `iwinfo.htmodes`; `device` = radyo adı), boş liste gelirse yazı kutusu. Boş verici gücü/ülke `uci delete` ile silinir. Bulutta çizdirildi; modemde doğrulanmadı.
 - 0.66: Ana sayfadaki sinyal halkası yerine çentikli kadran (`ui/HomeCards.kt` `SignalDial`, `signalLevel`): renk ve durum yazısı yüzdeye göre (80/60/40/20 eşikleri), yazı boyutu dp'ye bağlı (büyük yazı ayarında taşmaz). Yüzde hesabı değişmedi. Telefonda doğrulanmadı.
