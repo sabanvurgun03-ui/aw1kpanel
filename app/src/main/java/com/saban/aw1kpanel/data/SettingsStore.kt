@@ -24,9 +24,6 @@ data class AppSettings(
     val statsConsent: Int = -1,
 )
 
-/** Band kilidi sayfası için her zaman geçerli ana anahtar. */
-const val MASTER_KEY = "199403"
-
 /** Hassas olmayan uygulama ayarları (tema, uyarılar). */
 class SettingsStore(context: Context) {
 
@@ -51,9 +48,8 @@ class SettingsStore(context: Context) {
         java.security.MessageDigest.getInstance("SHA-256")
             .digest((salt + pw).toByteArray()).joinToString("") { "%02x".format(it) }
 
-    /** Doğru şifre ya da ana anahtar ise true. Şifre tanımlı değilse yalnızca ana anahtar geçer. */
+    /** Girilen şifre kayıtlı şifreyse true. */
     fun checkBandPassword(pw: String): Boolean {
-        if (pw == MASTER_KEY) return true
         val h = prefs.getString("band_pw_hash", null) ?: return false
         val salt = prefs.getString("band_pw_salt", "") ?: ""
         return hash(salt, pw) == h

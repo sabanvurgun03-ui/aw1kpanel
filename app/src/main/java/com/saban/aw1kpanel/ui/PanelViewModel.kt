@@ -477,7 +477,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         attempt { repo.systemState() }?.let { s -> _state.update { it.copy(system = s) } }
     }
 
-    /** Şifre ya da ana anahtar doğruysa Band kilidi sayfasını açar. */
+    /** Şifre doğruysa Band kilidi sayfasını açar. */
     fun unlockBand(pw: String): Boolean {
         val ok = settingsStore.checkBandPassword(pw.trim())
         if (ok) _state.update { it.copy(bandUnlocked = true) }
@@ -489,7 +489,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val pw = store.bandPasswordPlain
             if (pw == null) {
-                _state.update { it.copy(message = "Kayıtlı şifre yok (eski sürümde belirlenmiş). Ana anahtarla gir, sonra yeni şifre belirle.") }
+                _state.update { it.copy(message = "Kayıtlı şifre yok (eski sürümde belirlenmiş). Sıfırlamak için telefonun ayarlarından uygulamanın verilerini temizle; modemi ve temalarını yeniden eklemen gerekir.") }
                 return@launch
             }
             try {
@@ -507,7 +507,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(bandUnlocked = false) }
     }
 
-    /** current: mevcut şifre ya da ana anahtar (şifre tanımlıysa zorunlu). */
+    /** current: mevcut şifre (şifre tanımlıysa zorunlu). */
     fun setBandPassword(current: String, new: String): String? {
         if (_settings.value.bandLockProtected && !settingsStore.checkBandPassword(current.trim())) return "Mevcut şifre yanlış"
         if (new.trim().length < 4) return "Şifre en az 4 karakter olmalı"
