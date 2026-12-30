@@ -840,24 +840,24 @@ class PanelRepository(private val client: UbusClient) {
         )
     }
 
-    /** SMS gönderir. qmodem `params` alanını metin olarak bekliyor (JSON metni); kabul edilmezse nesne olarak dener. */
+    /**
+     * SMS gönderir: modemdeki aw1k-smssend (KediRay 1.33.1+). qmodem'in send_sms'i kullanılmaz: girdiyi iki kez okuduğu
+     * için numarayı ve metni boş gönderiyor, yine de "gitti" diyebiliyor.
+     */
     suspend fun smsSend(number: String, text: String) {
         val plain = SmsText.plain(text)
         if (plain.isEmpty()) throw UbusException("Mesaj boş")
         if (SmsText.length(plain) > SmsText.MAX) {
             throw UbusException("Mesaj ${SmsText.length(plain)} karakter, en çok ${SmsText.MAX} olabilir")
         }
-        val inner = JSONObject().put("phone_number", SmsText.number(number)).put("message_content", plain)
-        val base = JSONObject().put("config_section", smsSection())
         val r = try {
-            client.call("qmodem", "send_sms", JSONObject(base.toString()).put("params", inner.toString()))
+            client.call("aw1k", "sms_send", JSONObject().put("number", SmsText.number(number)).put("text", plain))
         } catch (e: UbusException) {
-            // Geçersiz bağımsız değişken (kod 2): metin biçimi reddedildi, mesaj gitmedi; nesne olarak dene.
-            if (e.code != 2) throw e
-            client.call("qmodem", "send_sms", JSONObject(base.toString()).put("params", inner))
+            // 3 = komut yok, 4 = eklenti yok, 6 ve -32002 = izin yok: modemdeki KediRay eski.
+            if (e.code in listOf(3, 4, 6, -32000, -32002)) throw UbusException("SMS göndermek için modemde KediRay'i 1.33.1 ya da yenisine güncelle")
+            throw e
         }
-        // qmodem gönderemeyince de çağrıyı başarılı sayar, sonucu status alanında bildirir ("1" gitti, "0" gitmedi).
-        if (r.optJSONObject("result")?.optString("status") == "0") throw UbusException("Modem gönderildi onayı vermedi")
+        if (!r.optBoolean("ok")) throw UbusException(r.optString("error").ifEmpty { "Modem gönderildi onayı vermedi" })
     }
 
     /** SIM'den siler. qmodem'in delete_sms'i AW1000'de silmediği için modemdeki aw1k-smsdel (sms_tool) kullanılır. */
