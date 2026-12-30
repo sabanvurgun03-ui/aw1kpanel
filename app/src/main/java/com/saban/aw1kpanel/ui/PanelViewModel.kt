@@ -23,6 +23,7 @@ import com.saban.aw1kpanel.data.SettingsStore
 import com.saban.aw1kpanel.data.SystemState
 import com.saban.aw1kpanel.data.UbusClient
 import com.saban.aw1kpanel.data.UbusException
+import com.saban.aw1kpanel.data.UpdateLog
 import com.saban.aw1kpanel.data.UsageData
 import com.saban.aw1kpanel.data.VpnProfile
 import com.saban.aw1kpanel.data.VpnState
@@ -1390,13 +1391,15 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.update.busy) return
         viewModelScope.launch {
             _state.update { it.copy(update = UpdateState(busy = true, fileName = name, label = "Dosya okunuyor…")) }
+            val before = updateBefore()
+            val late: Boolean
             try {
                 val bytes = withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
                         ?: throw IOException("Dosya açılamadı")
                 }
                 _state.update { it.copy(update = it.update.copy(label = "Modeme yükleniyor…")) }
-                repo.kediUploadAndStart(bytes)
+                late = repo.kediUploadAndStart(bytes) == null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1404,7 +1407,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(update = UpdateState(finished = true, ok = false, fileName = name, label = msg), message = msg) }
                 return@launch
             }
-            watchKediUpdate()
+            watchKediUpdate(before, late)
             delay(3000)
             try { refreshSlow() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
@@ -1436,8 +1439,15 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.update.busy) return
         viewModelScope.launch {
             _state.update { it.copy(update = UpdateState(busy = true, fileName = "GitHub", label = "Modem indiriyor ve doğruluyor…")) }
+            val before = updateBefore()
+            val late: Boolean
             try {
-                repo.kediUpdateInstall()
+                val out = repo.kediUpdateInstall()
+                if (out != null && out.startsWith("Zaten güncel")) {
+                    finishUpdate(true, out.substringBefore(" Zorla"))
+                    return@launch
+                }
+                late = out == null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1445,29 +1455,63 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(update = UpdateState(finished = true, ok = false, fileName = "GitHub", label = msg), message = msg) }
                 return@launch
             }
-            watchKediUpdate()
+            watchKediUpdate(before, late)
             delay(3000)
             try { refreshSlow() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
     }
 
-    /** Kurulum günlüğünü kurulum bitene kadar izler (dosyayla ve GitHub güncellemesi için ortak). */
-    private suspend fun watchKediUpdate() {
+    /** Güncellemeden önceki sürüm ve kurulum günlüğü: eski günlük yeni kurulumun sonucu sanılmasın. */
+    private suspend fun updateBefore(): Pair<String?, UpdateLog?> = repo.kediVersionNow() to try {
+        repo.kediUpdateLog()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Kurulum günlüğünü kurulum bitene kadar izler (dosyayla ve GitHub güncellemesi için ortak).
+     * late: başlatma komutu zamanında yanıt vermedi; modem hâlâ indiriyor olabilir, yeni günlük çıkana kadar beklenir.
+     */
+    private suspend fun watchKediUpdate(before: Pair<String?, UpdateLog?>, late: Boolean) {
         val total = 7
         var fails = 0
         var polls = 0
         var steps = 0
+        var started = !late
         while (true) {
             delay(2000)
             polls++
             try {
                 val l = repo.kediUpdateLog()
                 fails = 0
+                if (!started) {
+                    val old = before.second
+                    started = l.status == "RUNNING" || (old != null && l.log.isNotEmpty() && l.log != old.log)
+                    if (!started) {
+                        if (polls >= 45) {
+                            finishUpdate(false, "Modem indirmeyi bitiremedi. İnternet yavaş olabilir, biraz sonra yeniden dene.")
+                            return
+                        }
+                        _state.update { it.copy(update = it.update.copy(label = "Modem hâlâ indiriyor, bekleniyor…")) }
+                        continue
+                    }
+                }
                 steps = l.steps
                 _state.update { it.copy(update = it.update.copy(steps = l.steps, label = l.label.ifEmpty { "Çalışıyor…" }, log = l.log)) }
                 if (l.status.startsWith("DONE")) {
                     if (l.status == "DONE 0") { finishUpdate(true, "Güncelleme tamamlandı ✔"); return }
-                    if (l.steps > 0 || polls >= 6) { finishUpdate(false, "Kurulum hata ile bitti (${l.status}). Günlüğe bak."); return }
+                    if (l.steps > 0 || polls >= 6) {
+                        // Kurulum sonucu bildirilemeden kesilmiş olabilir: yeni sürüm yerindeyse bunu söyle.
+                        val now = repo.kediVersionNow()
+                        if (now != null && before.first != null && now != before.first) {
+                            finishUpdate(true, "KediRay $now yüklendi, ama kurulum sonucunu bildirmedi. VPN'in çalıştığına bak.")
+                        } else {
+                            finishUpdate(false, "Kurulum hata ile bitti (${l.status}). Günlüğe bak.")
+                        }
+                        return
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1475,7 +1519,11 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 // Kurulumun sonunda rpcd yeniden başlar; bu sırada yanıt gelmeyebilir.
                 fails++
                 _state.update { it.copy(update = it.update.copy(label = "Panel yanıt vermiyor, bekleniyor… (güncelleme sürüyor)")) }
-                if (steps >= total - 1 || fails >= 8) { finishUpdate(true, "Güncelleme tamamlandı ✔ (panel yeniden başladı)"); return }
+                if (fails >= 45) {
+                    if (steps >= total - 1) finishUpdate(true, "Güncelleme tamamlandı ✔ (panel yeniden başladı)")
+                    else finishUpdate(false, "Modemden yanıt gelmiyor. Bağlantıyı kontrol edip sürüme yeniden bak.")
+                    return
+                }
             }
             if (polls > 400) { finishUpdate(false, "Zaman aşımı; modemde  cat /tmp/kediray-update.log  ile bak."); return }
         }
@@ -1654,7 +1702,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun friendly(e: Exception): String = when (e) {
-        is UbusException -> e.message ?: "Modem hatası"
+        is UbusException -> if (e.code == -32003 || e.code == 7) "Modem zamanında yanıt vermedi, yeniden dene" else e.message ?: "Modem hatası"
         is IOException -> "Modeme ulaşılamıyor (${e.javaClass.simpleName}: ${e.message})"
         else -> e.message ?: "Beklenmeyen hata"
     }

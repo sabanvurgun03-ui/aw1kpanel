@@ -1570,8 +1570,8 @@ class PanelRepository(private val client: UbusClient) {
             longWait = true,
         )
 
-    /** Kurulum dosyasını modeme yükler (parça parça, /tmp/kediray-update.sh'a eklenerek) ve `kediray selfupdate` ile başlatır. Dönen metin: modemin yanıtı. */
-    suspend fun kediUploadAndStart(bytes: ByteArray): String {
+    /** Kurulum dosyasını modeme yükler (parça parça, /tmp/kediray-update.sh'a eklenerek) ve `kediray selfupdate` ile başlatır. Dönen metin: modemin yanıtı; null = yanıt gecikti. */
+    suspend fun kediUploadAndStart(bytes: ByteArray): String? {
         val head = String(bytes, 0, minOf(bytes.size, 600), Charsets.UTF_8)
         val text = String(bytes, Charsets.UTF_8)
         require(head.contains("KediRay") && text.contains("\nKR_VERSION=\"")) {
@@ -1592,15 +1592,38 @@ class PanelRepository(private val client: UbusClient) {
             i = end
         }
         kediVer = null   // güncelleme sonrası sürüm yeniden okunur
-        val s = fileExec("/usr/bin/kediray", "selfupdate", "/tmp/kediray-update.sh")
-        val out = (s.optString("stdout") + s.optString("stderr")).trim()
-        if (s.optInt("code") != 0) throw UbusException(out.ifEmpty { "Güncelleme başlatılamadı" })
+        return startUpdate("selfupdate", "/tmp/kediray-update.sh")
+    }
+
+    /**
+     * Kurulumu başlatan komutu çalıştırır. Modemin web sunucusu bir isteği en çok 60 sn bekletir (uhttpd script_timeout),
+     * komut ise arkada sürer: yanıt gecikirse hata verilmez, null döner ve kurulum günlüğünden izlenir.
+     */
+    private suspend fun startUpdate(vararg args: String): String? {
+        val r = try {
+            fileExecLong("/usr/bin/kediray", *args)
+        } catch (e: UbusException) {
+            if (e.code == -32003 || e.code == 7) return null
+            throw e
+        } catch (e: java.net.ConnectException) {
+            throw e // modeme hiç ulaşılamadı, komut başlamadı
+        } catch (e: java.io.IOException) {
+            return null
+        }
+        val out = (r.optString("stdout") + "\n" + r.optString("stderr")).trim()
+        if (r.optInt("code") != 0) throw UbusException(out.ifEmpty { "Güncelleme başlatılamadı" })
         return out
+    }
+
+    /** Modemde şu an kurulu KediRay sürümü (saklanan değer kullanılmaz); okunamazsa null. */
+    suspend fun kediVersionNow(): String? {
+        kediVer = null
+        return kediVersion()?.first
     }
 
     /** GitHub'da yeni sürüm var mı? Modem kontrol eder (`kediray update check --json`). */
     suspend fun kediUpdateCheck(): UpdateCheck {
-        val r = fileExec("/usr/bin/kediray", "update", "check", "--json")
+        val r = fileExecLong("/usr/bin/kediray", "update", "check", "--json")
         val out = r.optString("stdout").trim()
         if (!out.startsWith("{")) {
             throw UbusException(r.optString("stderr").trim().ifEmpty { "Güncelleme denetlenemedi (KediRay 1.19.36 veya yeni mi?)" })
@@ -1634,13 +1657,10 @@ class PanelRepository(private val client: UbusClient) {
         fileExec("/usr/bin/kediray", "update", "whatsnew", "ack")
     }
 
-    /** GitHub'dan indirir, SHA256 ile doğrular ve kurulumu başlatır (`kediray update install`). */
-    suspend fun kediUpdateInstall(): String {
+    /** GitHub'dan indirir, SHA256 ile doğrular ve kurulumu başlatır (`kediray update install`). null = yanıt gecikti. */
+    suspend fun kediUpdateInstall(): String? {
         kediVer = null
-        val r = fileExecLong("/usr/bin/kediray", "update", "install")
-        val out = (r.optString("stdout") + "\n" + r.optString("stderr")).trim()
-        if (r.optInt("code") != 0) throw UbusException(out.ifEmpty { "Güncelleme başlatılamadı" })
-        return out
+        return startUpdate("update", "install")
     }
 
     /** Dönen: durum ("DONE 0" / "RUNNING" ...), adım sayısı, adım adı, günlük. */
