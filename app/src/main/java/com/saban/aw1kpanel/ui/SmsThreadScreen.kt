@@ -44,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -174,27 +176,28 @@ internal fun SmsThreadScreen(key: String, state: UiState, vm: PanelViewModel, sn
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Avatar(thread?.sender ?: key, 40)
-                    Spacer(Modifier.width(10.dp))
+                    // Dar ekranda yer numaraya kalsın
+                    if (LocalConfiguration.current.screenWidthDp >= 360) {
+                        Avatar(thread?.sender ?: key, 40)
+                        Spacer(Modifier.width(10.dp))
+                    }
                     Text(
                         SmsThreads.title(thread?.sender ?: key),
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     if (thread != null) {
-                        KMenu { dismiss ->
-                            KMenuItem("Göndereni engelle", R.drawable.ic_block, enabled = !state.smsBusy) {
-                                dismiss()
-                                ask = Ask(
-                                    "Gönderen engellensin mi?",
-                                    "\"${thread.sender}\" engelli listeye eklenir, SIM'deki mesajları silinir ve yenileri modem tarafından silinir. Filtre açık olmalı.",
-                                    "Engelle ve sil",
-                                ) { vm.blockSmsSender(thread.sender, thread.indexes); close() }
-                            }
-                            KMenuItem("Sohbeti sil", R.drawable.ic_delete, enabled = !state.smsBusy, danger = true) {
-                                dismiss()
-                                ask = Ask("Sohbet silinsin mi?", "${thread.items.size} mesaj silinir, geri getirilemez.", "Sil") { vm.deleteSmsBubbles(thread.items); close() }
-                            }
+                        Spacer(Modifier.width(6.dp))
+                        HeadButton("Göndereni engelle", R.drawable.ic_block, scheme.onSurface, !state.smsBusy) {
+                            ask = Ask(
+                                "Gönderen engellensin mi?",
+                                "\"${thread.sender}\" engelli listeye eklenir, SIM'deki mesajları silinir ve yenileri modem tarafından silinir. Filtre açık olmalı.",
+                                "Engelle ve sil",
+                            ) { vm.blockSmsSender(thread.sender, thread.indexes); close() }
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        HeadButton("Sohbeti sil", R.drawable.ic_delete, Bad, !state.smsBusy) {
+                            ask = Ask("Sohbet silinsin mi?", "${thread.items.size} mesaj silinir, geri getirilemez.", "Sil") { vm.deleteSmsBubbles(thread.items); close() }
                         }
                     }
                 }
@@ -242,6 +245,20 @@ internal fun SmsThreadScreen(key: String, state: UiState, vm: PanelViewModel, sn
         }
     }
     ask?.let { AskDialog(it) { ask = null } }
+}
+
+/** Başlıktaki simge düğmesi (geri düğmesiyle aynı biçim). */
+@Composable
+private fun HeadButton(label: String, icon: Int, tint: Color, enabled: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(14.dp), color = scheme.surface,
+        border = BorderStroke(1.dp, scheme.outlineVariant), modifier = Modifier.size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), label, tint = if (enabled) tint else tint.copy(alpha = 0.4f), modifier = Modifier.size(21.dp))
+        }
+    }
 }
 
 @Composable
