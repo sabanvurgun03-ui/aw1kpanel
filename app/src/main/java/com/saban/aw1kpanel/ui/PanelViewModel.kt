@@ -311,7 +311,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 repo.smsSend(number, text)
                 val host = smsHost()
                 sentStore.add(
-                    com.saban.aw1kpanel.data.SentSms(host, com.saban.aw1kpanel.data.SmsText.number(number), com.saban.aw1kpanel.data.SmsTime.now(), com.saban.aw1kpanel.data.SmsText.plain(text)),
+                    com.saban.aw1kpanel.data.SentSms(host, com.saban.aw1kpanel.data.SmsText.number(number), com.saban.aw1kpanel.data.SmsTime.now(), com.saban.aw1kpanel.data.SmsText.plain(text), confirmed = true),
                 )
                 _state.update { it.copy(smsSent = sentStore.load(host), message = "SMS gönderildi", smsBusy = false) }
                 onDone()

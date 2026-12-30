@@ -293,7 +293,7 @@ class VpnWatchService : Service() {
     /** Hata yoksa null. */
     private suspend fun sendReply(repo: PanelRepository, host: String, number: String, text: String): String? = try {
         repo.smsSend(number, text)
-        SentSmsStore(applicationContext).add(SentSms(host, SmsText.number(number), SmsTime.now(), text))
+        SentSmsStore(applicationContext).add(SentSms(host, SmsText.number(number), SmsTime.now(), text, confirmed = true))
         null
     } catch (e: SocketTimeoutException) {
         "modem yanıt vermedi, mesaj gitmiş olabilir"

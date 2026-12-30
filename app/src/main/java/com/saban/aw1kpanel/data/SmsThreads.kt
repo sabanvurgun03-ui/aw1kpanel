@@ -21,8 +21,11 @@ object SmsTime {
     fun local(wall: Long): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochSecond(wall), ZoneOffset.UTC)
 }
 
-/** Uygulamadan gönderilen SMS (modem gönderileni saklamaz, telefonda tutulur). */
-data class SentSms(val host: String, val number: String, val timestamp: Long, val text: String)
+/**
+ * Uygulamadan gönderilen SMS (modem gönderileni saklamaz, telefonda tutulur).
+ * [confirmed]: şebeke mesajı kabul etti (+CMGS). 0.78 ve öncesinin kayıtlarında bilinmez; 0.75 gitmeyeni de kaydediyordu.
+ */
+data class SentSms(val host: String, val number: String, val timestamp: Long, val text: String, val confirmed: Boolean = false)
 
 class SentSmsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("sms_sent", Context.MODE_PRIVATE)
@@ -38,7 +41,7 @@ class SentSmsStore(context: Context) {
         val a = JSONArray(prefs.getString("list", "[]"))
         (0 until a.length()).map {
             val o = a.getJSONObject(it)
-            SentSms(o.getString("host"), o.getString("number"), o.getLong("ts"), o.getString("text"))
+            SentSms(o.getString("host"), o.getString("number"), o.getLong("ts"), o.getString("text"), o.optBoolean("ok"))
         }
     } catch (e: Exception) {
         emptyList()
@@ -47,7 +50,7 @@ class SentSmsStore(context: Context) {
     private fun save(list: List<SentSms>) {
         val a = JSONArray()
         list.takeLast(300).forEach {
-            a.put(JSONObject().put("host", it.host).put("number", it.number).put("ts", it.timestamp).put("text", it.text))
+            a.put(JSONObject().put("host", it.host).put("number", it.number).put("ts", it.timestamp).put("text", it.text).put("ok", it.confirmed))
         }
         prefs.edit().putString("list", a.toString()).apply()
     }

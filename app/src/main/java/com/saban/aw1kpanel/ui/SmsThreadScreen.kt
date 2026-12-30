@@ -227,6 +227,13 @@ internal fun SmsThreadScreen(key: String, state: UiState, vm: PanelViewModel, sn
                                     onCopy = { copyText(ctx, b.text) },
                                     onDelete = { ask = Ask("Bu mesaj silinsin mi?", "Silinen mesaj geri getirilemez.", "Sil") { vm.deleteSmsBubbles(listOf(b)) } },
                                 )
+                                if (b.sent?.confirmed == true) {
+                                    Text(
+                                        "Gönderildi",
+                                        style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
+                                        modifier = Modifier.align(Alignment.End).padding(top = 3.dp, end = 4.dp),
+                                    )
+                                }
                             }
                         }
                     }
