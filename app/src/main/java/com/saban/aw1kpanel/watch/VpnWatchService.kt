@@ -182,7 +182,7 @@ class VpnWatchService : Service() {
         }
     }
 
-    private fun smsKey(m: SmsMessage) = "${m.sender}|${m.timestamp}|${m.indexes.joinToString(",")}"
+    private fun smsKey(m: SmsMessage) = SmsThreads.messageKey(m)
 
     /** Uzun mesajın eksik parçaları için en çok 3 dakika beklenir, sonra gelen kadarı bildirilir. */
     private fun waitForParts(m: SmsMessage): Boolean {

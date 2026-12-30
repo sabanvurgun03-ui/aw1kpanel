@@ -95,9 +95,9 @@ private fun Avatar(sender: String, size: Int = 46) {
     }
 }
 
-/** Sohbet listesindeki satır. */
+/** Sohbet listesindeki satır; sağdaki sayı okunmamış gelen mesajlardır. */
 @Composable
-internal fun SmsThreadRow(t: SmsThread, filtered: Boolean, onClick: () -> Unit) {
+internal fun SmsThreadRow(t: SmsThread, unread: Int, filtered: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -126,10 +126,10 @@ internal fun SmsThreadRow(t: SmsThread, filtered: Boolean, onClick: () -> Unit) 
                         style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
-                    if (t.items.size > 1) {
+                    if (unread > 0) {
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "${t.items.size}",
+                            "$unread",
                             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = scheme.primary,
                             modifier = Modifier.clip(CircleShape).background(scheme.primary.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 3.dp),
                         )
@@ -160,6 +160,10 @@ internal fun SmsThreadScreen(key: String, state: UiState, vm: PanelViewModel, sn
         SmsThreads.openKey = key
         ctx.getSystemService(NotificationManager::class.java).cancel(VpnWatchService.smsId(key))
         onPauseOrDispose { SmsThreads.openKey = null }
+    }
+    LifecycleResumeEffect(thread) {
+        thread?.let { vm.markSmsRead(it.receivedKeys) }
+        onPauseOrDispose { }
     }
     LaunchedEffect(items.firstOrNull()) { if (items.isNotEmpty()) list.scrollToItem(0) }
 

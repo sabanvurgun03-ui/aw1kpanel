@@ -65,11 +65,19 @@ data class SmsBubble(val timestamp: Long, val text: String, val received: SmsMes
 data class SmsThread(val key: String, val sender: String, val items: List<SmsBubble>) {
     val last: SmsBubble get() = items.last()
     val indexes: List<Int> get() = items.flatMap { it.received?.indexes.orEmpty() }
+
+    /** Sohbeti açılınca okunmuş sayılacak gelen mesajlar. */
+    val receivedKeys: List<String> get() = items.mapNotNull { it.received?.let(SmsThreads::messageKey) }
+
+    fun unread(read: Set<String>): Int = receivedKeys.count { it !in read }
 }
 
 object SmsThreads {
     /** Şu an ekranda açık olan sohbet; servis onun için bildirim göstermez. */
     @Volatile var openKey: String? = null
+
+    /** SIM'deki tek mesajın kimliği (sıra numarası yeniden kullanıldığı için saatle birlikte). */
+    fun messageKey(m: SmsMessage): String = "${m.sender}|${m.timestamp}|${m.indexes.joinToString(",")}"
 
     /** "0532…" ile "90532…" aynı kişidir. */
     fun key(sender: String): String = if (SmsText.isNumber(sender)) SmsText.number(sender) else sender.trim()

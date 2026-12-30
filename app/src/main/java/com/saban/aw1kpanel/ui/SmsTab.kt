@@ -133,7 +133,7 @@ internal fun SmsTab(state: UiState, vm: PanelViewModel) {
         }
         item { SmsFilterCard(state, vm) { ask = it } }
         items(threads, key = { it.key }) { t ->
-            SmsThreadRow(t, filtered = t.items.any { b -> b.received?.let { SmsMatcher.reason(rules, it.sender, it.text) } != null }) {
+            SmsThreadRow(t, t.unread(state.smsRead), filtered = t.items.any { b -> b.received?.let { SmsMatcher.reason(rules, it.sender, it.text) } != null }) {
                 vm.openSmsThread(t.key)
             }
         }

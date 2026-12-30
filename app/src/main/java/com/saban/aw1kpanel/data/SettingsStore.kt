@@ -91,6 +91,16 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(SEEN + host, keys.toList().takeLast(300).joinToString("\n")).apply()
     }
 
+    /** Bu modemde sohbeti açılıp okunmuş SMS'ler (listedeki sayı için); null = henüz hiç kaydedilmedi. */
+    fun smsRead(host: String): Set<String>? =
+        prefs.getString(READ + host, null)?.split('\n')?.filter { it.isNotEmpty() }?.toCollection(LinkedHashSet())
+
+    fun addSmsRead(host: String, keys: Collection<String>): Set<String> {
+        val all = (smsRead(host).orEmpty() - keys.toSet() + keys).toList().takeLast(1000)
+        prefs.edit().putString(READ + host, all.joinToString("\n")).apply()
+        return all.toSet()
+    }
+
     /** 0.74 ve öncesinin kaydı: en son bildirilen SMS'in zamanı. Yalnız ilk geçişte okunur. */
     var smsLastTs: Long
         get() = prefs.getLong("sms_last_ts", 0L)
@@ -155,5 +165,6 @@ class SettingsStore(context: Context) {
 
     private companion object {
         const val SEEN = "sms_seen_"
+        const val READ = "sms_read_"
     }
 }

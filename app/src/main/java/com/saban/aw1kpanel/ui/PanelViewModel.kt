@@ -148,6 +148,8 @@ data class UiState(
     val smsBusy: Boolean = false,
     /** Uygulamadan gönderilenler (telefonda tutulur). */
     val smsSent: List<com.saban.aw1kpanel.data.SentSms> = emptyList(),
+    /** Okunmuş gelen mesajlar (SmsThreads.messageKey). */
+    val smsRead: Set<String> = emptySet(),
     /** Açık sohbetin anahtarı (SmsThreads.key); null = liste. */
     val smsThread: String? = null,
     val smsFilter: com.saban.aw1kpanel.data.SmsFilterState? = null,
@@ -200,8 +202,11 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadSms() {
         try {
             val l = repo.smsInbox()
-            val sent = sentStore.load(smsHost())
-            _state.update { it.copy(sms = l, smsSent = sent, smsError = null) }
+            val host = smsHost()
+            val sent = sentStore.load(host)
+            // İlk okumada SIM'de duran mesajlar okunmuş sayılır; sayı yalnız sonra gelenler için çıkar.
+            val read = settingsStore.smsRead(host) ?: settingsStore.addSmsRead(host, l.map(com.saban.aw1kpanel.data.SmsThreads::messageKey))
+            _state.update { it.copy(sms = l, smsSent = sent, smsRead = read, smsError = null) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -219,6 +224,13 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openSmsThread(key: String?) {
         _state.update { it.copy(smsThread = key) }
+    }
+
+    /** Sohbet ekranda: gelen mesajları okundu, listedeki sayı kalkar. */
+    fun markSmsRead(keys: List<String>) {
+        if (_state.value.smsRead.containsAll(keys)) return
+        val read = settingsStore.addSmsRead(smsHost(), keys)
+        _state.update { it.copy(smsRead = read) }
     }
 
     private fun smsHost(): String = store.load()?.host ?: store.lastHost()
