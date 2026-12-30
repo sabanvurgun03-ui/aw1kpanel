@@ -78,10 +78,20 @@ class SettingsStore(context: Context) {
 
     fun setSmsAlert(on: Boolean) {
         // Açılırken mevcut mesajlar için bildirim yağmasın: son görülen zamanı sıfırla, ilk yoklamada güncellenir
-        prefs.edit().putBoolean("sms_alert", on).putLong("sms_last_ts", 0L).apply()
+        val e = prefs.edit().putBoolean("sms_alert", on).putLong("sms_last_ts", 0L)
+        prefs.all.keys.filter { it.startsWith(SEEN) }.forEach { e.remove(it) }
+        e.apply()
     }
 
-    /** En son bildirilen SMS'in zamanı (sn); 0 = henüz yoklanmadı. */
+    /** Bu modemde bildirimi verilmiş SMS'ler; null = henüz yoklanmadı. */
+    fun smsSeen(host: String): Set<String>? =
+        prefs.getString(SEEN + host, null)?.split('\n')?.filter { it.isNotEmpty() }?.toCollection(LinkedHashSet())
+
+    fun setSmsSeen(host: String, keys: Collection<String>) {
+        prefs.edit().putString(SEEN + host, keys.toList().takeLast(300).joinToString("\n")).apply()
+    }
+
+    /** 0.74 ve öncesinin kaydı: en son bildirilen SMS'in zamanı. Yalnız ilk geçişte okunur. */
     var smsLastTs: Long
         get() = prefs.getLong("sms_last_ts", 0L)
         set(v) { prefs.edit().putLong("sms_last_ts", v).apply() }
@@ -141,5 +151,9 @@ class SettingsStore(context: Context) {
     fun saveStatsConsent(yes: Boolean) {
         statsConsent = if (yes) 1 else 0
         if (!yes) prefs.edit().remove("stats_id").remove("stats_last").apply()
+    }
+
+    private companion object {
+        const val SEEN = "sms_seen_"
     }
 }

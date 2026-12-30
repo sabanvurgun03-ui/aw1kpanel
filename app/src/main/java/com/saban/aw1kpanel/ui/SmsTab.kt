@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,30 +40,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.saban.aw1kpanel.R
 import com.saban.aw1kpanel.data.SmsMatcher
-import com.saban.aw1kpanel.data.SmsMessage
-import com.saban.aw1kpanel.data.SmsRef
 import com.saban.aw1kpanel.data.SmsRules
 import com.saban.aw1kpanel.data.SmsText
+import com.saban.aw1kpanel.data.SmsThreads
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 private val SMS_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
-/** Listede mesajlardan önceki kartlar: özet ve spam filtresi. */
-private const val SMS_HEADER_ITEMS = 2
 
 private fun smsTime(ts: Long): String =
     if (ts <= 0) "" else SMS_TIME.format(Instant.ofEpochSecond(ts).atZone(ZoneId.systemDefault()))
 
-private fun copyText(ctx: Context, text: String) {
+internal fun copyText(ctx: Context, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("SMS", text))
     Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
 }
 
 /** Onay penceresi içeriği. */
-private class Ask(val title: String, val body: String, val ok: String, val action: () -> Unit)
+internal class Ask(val title: String, val body: String, val ok: String, val action: () -> Unit)
 
 /** SMS: SIM'deki mesajları okur, yeni SMS gönderir, siler; istenmeyenleri kelimeyle filtreler (modemdeki qmodem + aw1k-smsfilter). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -76,34 +72,24 @@ internal fun SmsTab(state: UiState, vm: PanelViewModel) {
 
     val list = state.sms
     val target = state.smsOpen
-    val listState = rememberLazyListState()
-    var opened by remember { mutableStateOf<SmsRef?>(null) } // bildirimden açılan mesaj, renkli gösterilir
 
     // Sayfa açıkken 15 sn'de bir yenile; bildirimden gelindiyse hemen, okunamazsa 3 sn sonra yeniden.
     LaunchedEffect(target) {
         while (true) {
             vm.loadSms()
             val now = vm.state.value
-            if (target != null && now.smsError == null && now.sms.orEmpty().none(target::matches)) {
-                vm.showMessage("Bu mesaj artık SIM'de yok")
+            if (target != null && now.smsError == null) {
+                if (now.sms.orEmpty().none(target::matches)) vm.showMessage("Bu mesaj artık SIM'de yok")
                 vm.smsOpened()
             }
             vm.loadSmsFilter()
             delay(if (target != null && now.smsError != null) 3000 else 15000)
         }
     }
-    LaunchedEffect(target, list) {
-        val i = if (target == null) -1 else list.orEmpty().indexOfFirst(target::matches)
-        if (i >= 0) {
-            opened = target
-            listState.scrollToItem(SMS_HEADER_ITEMS + i)
-            vm.smsOpened()
-        }
-    }
 
     val rules = state.smsFilter?.rules ?: SmsRules()
+    val threads = remember(list, state.smsSent) { SmsThreads.build(list.orEmpty(), state.smsSent) }
     LazyColumn(
-        state = listState,
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -115,7 +101,7 @@ internal fun SmsTab(state: UiState, vm: PanelViewModel) {
                     when {
                         list == null -> "Yükleniyor…"
                         list.isEmpty() -> "SIM kartta mesaj yok."
-                        else -> "SIM kartta ${list.size} mesaj var."
+                        else -> "${threads.size} sohbet · SIM kartta ${list.size} mesaj"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -146,25 +132,10 @@ internal fun SmsTab(state: UiState, vm: PanelViewModel) {
             }
         }
         item { SmsFilterCard(state, vm) { ask = it } }
-        items(list ?: emptyList(), key = { it.indexes.first() }) { m ->
-            SmsCard(
-                m,
-                busy = state.smsBusy,
-                highlight = opened?.matches(m) == true,
-                filterReason = SmsMatcher.reason(rules, m.sender, m.text),
-                onCopy = { copyText(ctx, m.text) },
-                onReply = { compose = m.sender },
-                onBlock = {
-                    ask = Ask(
-                        "Gönderen engellensin mi?",
-                        "\"${m.sender}\" engelli listeye eklenir, bu mesaj silinir ve bu göndericiden gelecek mesajlar modem tarafından silinir. Filtre açık olmalı.",
-                        "Engelle ve sil",
-                    ) { vm.blockSmsSender(m.sender, m.indexes) }
-                },
-                onDelete = {
-                    ask = Ask("Bu mesaj silinsin mi?", "Silinen mesaj geri getirilemez.", "Sil") { vm.deleteSms(m.indexes) }
-                },
-            )
+        items(threads, key = { it.key }) { t ->
+            SmsThreadRow(t, filtered = t.items.any { b -> b.received?.let { SmsMatcher.reason(rules, it.sender, it.text) } != null }) {
+                vm.openSmsThread(t.key)
+            }
         }
     }
 
@@ -172,23 +143,23 @@ internal fun SmsTab(state: UiState, vm: PanelViewModel) {
         ComposeDialog(
             initialNumber = initial,
             busy = state.smsBusy,
-            onSend = { number, text -> vm.sendSms(number, text) { compose = null } },
+            onSend = { number, text -> vm.sendSms(number, text) { compose = null; vm.openSmsThread(SmsThreads.key(number)) } },
             onClose = { compose = null },
         )
     }
 
-    ask?.let { a ->
-        AlertDialog(
-            onDismissRequest = { ask = null },
-            title = { Text(a.title) },
-            text = { Text(a.body) },
-            confirmButton = {
-                TextButton(onClick = { a.action(); ask = null }) { Text(a.ok, color = Bad) }
-            },
-            dismissButton = { TextButton(onClick = { ask = null }) { Text("Vazgeç") } },
-        )
-    }
+    ask?.let { AskDialog(it) { ask = null } }
 }
+
+@Composable
+internal fun AskDialog(a: Ask, onClose: () -> Unit) =
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(a.title) },
+        text = { Text(a.body) },
+        confirmButton = { TextButton(onClick = { a.action(); onClose() }) { Text(a.ok, color = Bad) } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Vazgeç") } },
+    )
 
 /** İstenmeyen SMS filtresi: kurallar modemde saklanır, modem 2 dakikada bir uygular. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -360,52 +331,6 @@ private fun ChipEditor(
                 text = ""
             }
         }) { Text("Ekle") }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SmsCard(
-    m: SmsMessage,
-    busy: Boolean,
-    highlight: Boolean,
-    filterReason: String?,
-    onCopy: () -> Unit,
-    onReply: () -> Unit,
-    onBlock: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    SectionCard(brush = if (highlight) HeaderBrush else null) {
-        Row(Modifier.fillMaxWidth()) {
-            Text(
-                m.sender.ifEmpty { "Bilinmeyen" },
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                smsTime(m.timestamp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(m.text, style = MaterialTheme.typography.bodyMedium)
-        if (filterReason != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Filtreye uyuyor ($filterReason): modem yakında silecek.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Bad,
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onCopy) { Text("Kopyala") }
-            if (SmsText.isNumber(m.sender)) TextButton(onClick = onReply, enabled = !busy) { Text("Yanıtla") }
-            TextButton(onClick = onBlock, enabled = !busy) { Text("Engelle", color = Bad) }
-            TextButton(onClick = onDelete, enabled = !busy) { Text("Sil", color = Bad) }
-        }
     }
 }
 

@@ -826,21 +826,18 @@ class PanelRepository(private val client: UbusClient) {
         return (found ?: throw UbusException("qmodem'de modem bulunamadı")).also { smsSection = it }
     }
 
-    /** SIM'deki SMS'ler; yeni olan üstte. Aynı gönderen ve saatteki parçalar tek mesajda birleştirilir. */
+    /** SIM'deki SMS'ler; yeni olan üstte. Uzun mesajın parçaları birleştirilir. */
     suspend fun smsInbox(): List<SmsMessage> {
         val o = client.call("qmodem", "get_sms", JSONObject().put("config_section", smsSection()))
         val arr = o.optJSONArray("msg") ?: return emptyList()
-        val rows = (0 until arr.length()).map { arr.getJSONObject(it) }.sortedBy { it.optInt("index") }
-        val groups = LinkedHashMap<String, MutableList<JSONObject>>()
-        for (r in rows) groups.getOrPut(r.optString("sender") + "|" + r.optLong("timestamp")) { mutableListOf() }.add(r)
-        return groups.values.map { g ->
-            SmsMessage(
-                indexes = g.map { it.optInt("index") },
-                sender = g.first().optString("sender"),
-                timestamp = g.first().optLong("timestamp"),
-                text = g.joinToString("") { it.optString("content") },
-            )
-        }.sortedByDescending { it.timestamp }
+        return SmsParts.merge(
+            (0 until arr.length()).map { arr.getJSONObject(it) }.map {
+                SmsParts.Row(
+                    it.optInt("index"), it.optString("sender"), it.optLong("timestamp"), it.optString("content"),
+                    it.optInt("reference"), it.optInt("part"), it.optInt("total"),
+                )
+            },
+        )
     }
 
     /** SMS gönderir. qmodem `params` alanını metin olarak bekliyor (JSON metni); kabul edilmezse nesne olarak dener. */
@@ -860,7 +857,7 @@ class PanelRepository(private val client: UbusClient) {
             client.call("qmodem", "send_sms", JSONObject(base.toString()).put("params", inner))
         }
         // qmodem gönderemeyince de çağrıyı başarılı sayar, sonucu status alanında bildirir ("1" gitti, "0" gitmedi).
-        if (r.optJSONObject("result")?.optString("status") == "0") throw UbusException("Modem mesajı gönderemedi")
+        if (r.optJSONObject("result")?.optString("status") == "0") throw UbusException("Modem gönderildi onayı vermedi")
     }
 
     /** SIM'den siler. qmodem'in delete_sms'i AW1000'de silmediği için modemdeki aw1k-smsdel (sms_tool) kullanılır. */

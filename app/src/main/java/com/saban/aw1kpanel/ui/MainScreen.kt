@@ -282,7 +282,7 @@ fun MainScreen(state: UiState, settings: AppSettings, vm: PanelViewModel) {
         }
     }
 
-    // SMS bildirimine dokunuldu: SMS sayfasına geç, mesajı sayfa kendisi bulur.
+    // SMS bildirimine dokunuldu: SMS sayfasına geç, sohbet üstünde açılır.
     LaunchedEffect(state.smsOpen) { if (state.smsOpen != null) go(12) }
 
     // Alt sayfadan gelinen yere, sekmeden ana sayfaya döner; ana sayfadayken uygulamadan çıkar.
@@ -394,6 +394,7 @@ fun MainScreen(state: UiState, settings: AppSettings, vm: PanelViewModel) {
         }
     }
     // Tam ekran: sayfanın ve alt çubuğun üstünde açılır.
+    if (page == 12) state.smsThread?.let { SmsThreadScreen(it, state, vm, snackbar) }
     state.editor?.let { ed ->
         ProfileEditor(ed, saving = state.editorSaving, saveError = state.editorError, onSave = vm::saveEditor, onClose = vm::closeEditor)
     }

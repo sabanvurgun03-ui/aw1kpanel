@@ -301,7 +301,14 @@ data class SysDetails(
 )
 
 /** Gelen kutusundaki bir SMS. Uzun mesajlar parçalı gelir; aynı gönderen ve saatteki parçalar birleştirilir ([indexes] hepsini tutar). */
-data class SmsMessage(val indexes: List<Int>, val sender: String, val timestamp: Long, val text: String)
+data class SmsMessage(
+    val indexes: List<Int>,
+    val sender: String,
+    val timestamp: Long,
+    val text: String,
+    /** Uzun mesajın bütün parçaları geldi mi. */
+    val complete: Boolean = true,
+)
 
 /** Bildirimden açılacak mesaj; SIM'deki sıra numarası değişebildiği için saat + gönderenle bulunur. */
 data class SmsRef(val timestamp: Long, val sender: String) {

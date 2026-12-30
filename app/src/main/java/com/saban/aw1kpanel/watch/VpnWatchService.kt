@@ -4,13 +4,15 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.RemoteInput
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
 import androidx.core.app.ServiceCompat
 import com.saban.aw1kpanel.MainActivity
 import com.saban.aw1kpanel.R
@@ -22,7 +24,11 @@ import com.saban.aw1kpanel.data.SmsMatcher
 import com.saban.aw1kpanel.data.SmsMessage
 import com.saban.aw1kpanel.data.SmsRef
 import com.saban.aw1kpanel.data.SmsRules
+import com.saban.aw1kpanel.data.SentSms
+import com.saban.aw1kpanel.data.SentSmsStore
 import com.saban.aw1kpanel.data.SmsText
+import com.saban.aw1kpanel.data.SmsThreads
+import com.saban.aw1kpanel.data.SmsTime
 import com.saban.aw1kpanel.data.UbusClient
 import com.saban.aw1kpanel.data.UbusException
 import java.net.SocketTimeoutException
@@ -51,6 +57,7 @@ class VpnWatchService : Service() {
     // Bildirimden yazılan yanıtlar: servis dursa da yarım kalmasın diye ayrı.
     private val replyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val replying = AtomicInteger(0)
+    private val partial = HashMap<String, Long>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -64,7 +71,7 @@ class VpnWatchService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
         } catch (e: Exception) {
-            if (intent?.action == ACTION_REPLY) showReply(intent, "Gönderilemedi: uygulamayı açıp yeniden dene")
+            if (intent?.action == ACTION_REPLY) showReply(intent, System.currentTimeMillis(), "(gönderilemedi: uygulamayı açıp yeniden dene)")
             stopSelf()
             return START_NOT_STICKY
         }
@@ -148,22 +155,26 @@ class VpnWatchService : Service() {
         }
     }
 
-    /** SIM'e son yoklamadan beri gelen mesajları bildirir (spam filtresine uyanlar hariç). İlk yoklama yalnızca başlangıç noktasını kaydeder. */
+    /** SIM'deki yeni mesajları bildirir (spam filtresine uyanlar hariç). İlk yoklama yalnızca başlangıç noktasını kaydeder. */
     private suspend fun checkSms(repo: PanelRepository, settings: SettingsStore, host: String) {
         try {
             val inbox = repo.smsInbox()
-            val last = settings.smsLastTs
-            if (last == 0L) {
-                settings.smsLastTs = inbox.maxOfOrNull { it.timestamp } ?: 1L
-                return
+            val seen = settings.smsSeen(host)
+            if (seen == null) {
+                // İlk yoklama; eski sürümden geçişte onun bildirdikleri görülmüş sayılır.
+                val last = settings.smsLastTs
+                val old = inbox.filter { last == 0L || it.timestamp <= last }
+                settings.setSmsSeen(host, old.map(::smsKey))
+                if (old.size == inbox.size) return
             }
-            val fresh = inbox.filter { it.timestamp > last }.sortedBy { it.timestamp }
+            val known = settings.smsSeen(host).orEmpty()
+            val fresh = inbox.filter { smsKey(it) !in known && !waitForParts(it) }.sortedBy { it.timestamp }
             if (fresh.isEmpty()) return
             val rules = try { repo.smsFilter().rules } catch (e: CancellationException) { throw e } catch (e: Exception) { SmsRules() }
             for (m in fresh) {
-                if (SmsMatcher.reason(rules, m.sender, m.text) == null) notifySms(m, host)
+                if (SmsMatcher.reason(rules, m.sender, m.text) == null && SmsThreads.openKey != SmsThreads.key(m.sender)) notifySms(m, host)
             }
-            settings.smsLastTs = fresh.maxOf { it.timestamp }
+            settings.setSmsSeen(host, known + fresh.map(::smsKey))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -171,86 +182,121 @@ class VpnWatchService : Service() {
         }
     }
 
-    /** [status]: yanıtın durumu (gönderiliyor, gönderildi, hata); [canReply] kapalıyken yanıt kutusu çıkmaz. */
-    private fun notifySms(m: SmsMessage, host: String, status: String? = null, canReply: Boolean = true) {
-        val id = SMS_ID_BASE + (m.timestamp % 1_000_000L).toInt()
-        val b = Notification.Builder(this, CH_SMS)
+    private fun smsKey(m: SmsMessage) = "${m.sender}|${m.timestamp}|${m.indexes.joinToString(",")}"
+
+    /** Uzun mesajın eksik parçaları için en çok 3 dakika beklenir, sonra gelen kadarı bildirilir. */
+    private fun waitForParts(m: SmsMessage): Boolean {
+        if (m.complete) return false
+        val now = SystemClock.elapsedRealtime()
+        return now - partial.getOrPut("${m.sender}|${m.timestamp}") { now } < 180_000L
+    }
+
+    // ---- SMS bildirimi: gönderen başına tek bildirim ----------------------
+
+    private val me: Person by lazy { Person.Builder().setName("Sen").build() }
+
+    private fun activeStyle(id: Int): NotificationCompat.MessagingStyle? =
+        getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull { it.id == id }
+            ?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it.notification) }
+
+    /** Aynı gönderenin bildirimi duruyorsa mesaj ona eklenir. */
+    private fun notifySms(m: SmsMessage, host: String) {
+        val old = activeStyle(smsId(m.sender))?.messages.orEmpty()
+        val who = Person.Builder().setName(SmsThreads.title(m.sender)).setKey(SmsThreads.key(m.sender)).build()
+        val msg = NotificationCompat.MessagingStyle.Message(m.text, SmsTime.toEpoch(m.timestamp) * 1000, who)
+        postSms(m.sender, m.timestamp, host, old + msg)
+    }
+
+    /** [quiet]: yanıt durumu güncellemesi, ses çıkarmaz; [canReply] kapalıyken yanıt kutusu çıkmaz. */
+    private fun postSms(
+        sender: String,
+        time: Long,
+        host: String,
+        messages: List<NotificationCompat.MessagingStyle.Message>,
+        quiet: Boolean = false,
+        canReply: Boolean = true,
+    ) {
+        val id = smsId(sender)
+        val style = NotificationCompat.MessagingStyle(me)
+        messages.takeLast(20).forEach { style.addMessage(it) }
+        val b = NotificationCompat.Builder(this, CH_SMS)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle(m.sender.ifEmpty { "Yeni SMS" })
-            .setContentText(status ?: m.text)
-            .setStyle(Notification.BigTextStyle().bigText(if (status == null) m.text else m.text + "\n\n" + status))
+            .setStyle(style)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(status != null)
-            .setContentIntent(openSms(id, m))
+            .setOnlyAlertOnce(quiet)
+            .setContentIntent(openSms(id, sender, time))
         // Adla gelen mesajlar (banka, operatör) yanıtlanamaz.
-        if (canReply && SmsText.isNumber(m.sender)) b.addAction(replyAction(id, m, host))
+        if (canReply && SmsText.isNumber(sender)) b.addAction(replyAction(id, sender, time, host))
         getSystemService(NotificationManager::class.java).notify(id, b.build())
     }
 
     // ---- Bildirimden yanıt ----------------------------------------------
 
-    private fun replyAction(id: Int, m: SmsMessage, host: String): Notification.Action {
+    private fun replyAction(id: Int, sender: String, time: Long, host: String): NotificationCompat.Action {
         val intent = Intent(this, VpnWatchService::class.java)
             .setAction(ACTION_REPLY)
-            .putExtra(EXTRA_SENDER, m.sender)
-            .putExtra(EXTRA_TIME, m.timestamp)
-            .putExtra(EXTRA_TEXT, m.text)
+            .putExtra(EXTRA_SENDER, sender)
+            .putExtra(EXTRA_TIME, time)
             .putExtra(EXTRA_HOST, host)
-        // Yazılan metni sistem bu niyete eklediği için değiştirilebilir olmalı; istek kodu mesaja özel.
+        // Yazılan metni sistem bu niyete eklediği için değiştirilebilir olmalı; istek kodu gönderene özel.
         val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val pi = PendingIntent.getForegroundService(this, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
-        return Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_nav_sms), "Yanıtla", pi)
+        return NotificationCompat.Action.Builder(R.drawable.ic_nav_sms, "Yanıtla", pi)
             .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel("Yanıt yaz (en çok ${SmsText.MAX} karakter)").build())
-            .apply { if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }
+            .setAuthenticationRequired(true)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
             .build()
     }
 
-    private fun showReply(intent: Intent, status: String?, canReply: Boolean = true) {
-        val m = SmsMessage(
-            emptyList(),
-            intent.getStringExtra(EXTRA_SENDER).orEmpty(),
-            intent.getLongExtra(EXTRA_TIME, 0L),
-            intent.getStringExtra(EXTRA_TEXT).orEmpty(),
-        )
-        notifySms(m, intent.getStringExtra(EXTRA_HOST).orEmpty(), status, canReply)
+    /** Bildirimdeki sohbete yanıtı ekler; aynı yanıtın önceki durumu ("gönderiliyor") varsa yerine yazar. */
+    private fun showReply(intent: Intent, at: Long, line: String?, canReply: Boolean = true) {
+        val sender = intent.getStringExtra(EXTRA_SENDER).orEmpty()
+        val kept = activeStyle(smsId(sender))?.messages.orEmpty().filterNot { it.person == null && it.timestamp == at }
+        val mine = line?.let { NotificationCompat.MessagingStyle.Message(it, at, null as Person?) }
+        postSms(sender, intent.getLongExtra(EXTRA_TIME, 0L), intent.getStringExtra(EXTRA_HOST).orEmpty(), kept + listOfNotNull(mine), quiet = true, canReply = canReply)
     }
 
     private fun reply(intent: Intent) {
         val text = SmsText.plain(RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString().orEmpty())
+        val at = System.currentTimeMillis()
         if (text.isEmpty()) {
-            showReply(intent, null)
+            showReply(intent, at, null)
             return
         }
         replying.incrementAndGet()
         // Gönderilirken yanıt kutusu kalkar: aynı mesaj iki kez gitmesin.
-        showReply(intent, "Sen: $text\nGönderiliyor…", canReply = false)
+        showReply(intent, at, "$text\n(gönderiliyor…)", canReply = false)
         replyScope.launch {
-            val result = try {
+            val error = try {
                 val conn = CredentialStore(applicationContext).load()
                 when {
-                    conn == null -> "Gönderilemedi: uygulamada oturum açık değil"
-                    conn.host != intent.getStringExtra(EXTRA_HOST) -> "Gönderilemedi: bu mesaj başka bir modeme gelmişti"
+                    conn == null -> "gönderilemedi: uygulamada oturum açık değil"
+                    conn.host != intent.getStringExtra(EXTRA_HOST) -> "gönderilemedi: bu mesaj başka bir modeme gelmişti"
                     else -> {
                         val repo = PanelRepository(UbusClient())
                         repo.login(conn)
-                        sendReply(repo, intent.getStringExtra(EXTRA_SENDER).orEmpty(), text)
+                        sendReply(repo, conn.host, intent.getStringExtra(EXTRA_SENDER).orEmpty(), text)
                     }
                 }
             } catch (e: UbusException) {
-                "Gönderilemedi: ${e.message}"
+                "gönderilemedi: ${e.message}"
             } catch (e: Exception) {
-                "Gönderilemedi: modeme ulaşılamıyor"
+                "gönderilemedi: modeme ulaşılamıyor"
             }
-            showReply(intent, "Sen: $text\n$result")
+            showReply(intent, at, if (error == null) text else "$text\n($error)")
             replying.decrementAndGet()
         }
     }
 
-    private suspend fun sendReply(repo: PanelRepository, number: String, text: String): String = try {
+    /** Hata yoksa null. */
+    private suspend fun sendReply(repo: PanelRepository, host: String, number: String, text: String): String? = try {
         repo.smsSend(number, text)
-        "Gönderildi"
+        SentSmsStore(applicationContext).add(SentSms(host, SmsText.number(number), SmsTime.now(), text))
+        null
     } catch (e: SocketTimeoutException) {
-        "Modem yanıt vermedi, mesaj gitmiş olabilir"
+        "modem yanıt vermedi, mesaj gitmiş olabilir"
     }
 
     // ---- Bildirimler ----------------------------------------------------
@@ -280,11 +326,11 @@ class VpnWatchService : Service() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Bildirime dokununca o mesajı açar. İstek kodu mesaja özel: aynı olsaydı bildirimler birbirinin mesajını açardı. */
-    private fun openSms(id: Int, m: SmsMessage): PendingIntent = PendingIntent.getActivity(
+    /** Bildirime dokununca o sohbeti açar. İstek kodu gönderene özel: aynı olsaydı bildirimler birbirinin sohbetini açardı. */
+    private fun openSms(id: Int, sender: String, time: Long): PendingIntent = PendingIntent.getActivity(
         this,
         id,
-        MainActivity.smsIntent(this, SmsRef(m.timestamp, m.sender)),
+        MainActivity.smsIntent(this, SmsRef(time, sender)),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -324,20 +370,21 @@ class VpnWatchService : Service() {
         nm.notify(RECOVERED_ID, n)
     }
 
-    private companion object {
-        const val CH_WATCH = "watch_min"
-        const val CH_INFO = "vpn_info"
-        const val CH_ALERT = "vpn_alert"
-        const val CH_SMS = "sms"
-        const val ONGOING_ID = 1
-        const val ALERT_ID = 2
-        const val RECOVERED_ID = 3
-        const val SMS_ID_BASE = 1000
-        const val ACTION_REPLY = "com.saban.aw1kpanel.SMS_REPLY"
-        const val KEY_REPLY = "reply"
-        const val EXTRA_SENDER = "sender"
-        const val EXTRA_TIME = "time"
-        const val EXTRA_TEXT = "text"
-        const val EXTRA_HOST = "host"
+    companion object {
+        /** Gönderene özel bildirim numarası; sohbet uygulamada açılınca bununla kaldırılır. */
+        fun smsId(sender: String): Int = 1000 + (SmsThreads.key(sender).hashCode() and 0xFFFFFF)
+
+        private const val CH_WATCH = "watch_min"
+        private const val CH_INFO = "vpn_info"
+        private const val CH_ALERT = "vpn_alert"
+        private const val CH_SMS = "sms"
+        private const val ONGOING_ID = 1
+        private const val ALERT_ID = 2
+        private const val RECOVERED_ID = 3
+        private const val ACTION_REPLY = "com.saban.aw1kpanel.SMS_REPLY"
+        private const val KEY_REPLY = "reply"
+        private const val EXTRA_SENDER = "sender"
+        private const val EXTRA_TIME = "time"
+        private const val EXTRA_HOST = "host"
     }
 }

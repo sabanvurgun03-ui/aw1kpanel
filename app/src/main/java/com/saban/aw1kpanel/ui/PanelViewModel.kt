@@ -145,6 +145,10 @@ data class UiState(
     /** Bildirimden açılması istenen mesaj; gösterilince null olur. */
     val smsOpen: com.saban.aw1kpanel.data.SmsRef? = null,
     val smsBusy: Boolean = false,
+    /** Uygulamadan gönderilenler (telefonda tutulur). */
+    val smsSent: List<com.saban.aw1kpanel.data.SentSms> = emptyList(),
+    /** Açık sohbetin anahtarı (SmsThreads.key); null = liste. */
+    val smsThread: String? = null,
     val smsFilter: com.saban.aw1kpanel.data.SmsFilterState? = null,
     val smsRun: com.saban.aw1kpanel.data.SmsRunResult? = null,
     val message: String? = null,
@@ -155,6 +159,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = PanelRepository(UbusClient())
     private val store = CredentialStore(app)
     private val settingsStore = SettingsStore(app)
+    private val sentStore = com.saban.aw1kpanel.data.SentSmsStore(app)
     private val speedStore = com.saban.aw1kpanel.data.SpeedStore(app)
     private var speedJob: Job? = null
     private val scanner = BandScanner(app, repo)
@@ -194,7 +199,8 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadSms() {
         try {
             val l = repo.smsInbox()
-            _state.update { it.copy(sms = l, smsError = null) }
+            val sent = sentStore.load(smsHost())
+            _state.update { it.copy(sms = l, smsSent = sent, smsError = null) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -203,11 +209,28 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openSms(ref: com.saban.aw1kpanel.data.SmsRef) {
-        _state.update { it.copy(smsOpen = ref) }
+        _state.update { it.copy(smsOpen = ref, smsThread = com.saban.aw1kpanel.data.SmsThreads.key(ref.sender)) }
     }
 
     fun smsOpened() {
         _state.update { it.copy(smsOpen = null) }
+    }
+
+    fun openSmsThread(key: String?) {
+        _state.update { it.copy(smsThread = key) }
+    }
+
+    private fun smsHost(): String = store.load()?.host ?: store.lastHost()
+
+    /** Sohbetten siler: gelenler SIM'den, gönderilenler telefondaki kayıttan. */
+    fun deleteSmsBubbles(items: List<com.saban.aw1kpanel.data.SmsBubble>) {
+        val sent = items.mapNotNull { it.sent }
+        if (sent.isNotEmpty()) {
+            sentStore.remove(smsHost()) { it in sent }
+            _state.update { it.copy(smsSent = it.smsSent - sent.toSet()) }
+        }
+        val idx = items.flatMap { it.received?.indexes.orEmpty() }
+        if (idx.isNotEmpty()) deleteSms(idx)
     }
 
     fun refreshSms() {
@@ -285,7 +308,11 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(smsBusy = true) }
             try {
                 repo.smsSend(number, text)
-                _state.update { it.copy(message = "SMS gönderildi", smsBusy = false) }
+                val host = smsHost()
+                sentStore.add(
+                    com.saban.aw1kpanel.data.SentSms(host, com.saban.aw1kpanel.data.SmsText.number(number), com.saban.aw1kpanel.data.SmsTime.now(), com.saban.aw1kpanel.data.SmsText.plain(text)),
+                )
+                _state.update { it.copy(smsSent = sentStore.load(host), message = "SMS gönderildi", smsBusy = false) }
                 onDone()
             } catch (e: CancellationException) {
                 throw e
