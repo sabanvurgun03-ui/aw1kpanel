@@ -845,15 +845,22 @@ class PanelRepository(private val client: UbusClient) {
 
     /** SMS gönderir. qmodem `params` alanını metin olarak bekliyor (JSON metni); kabul edilmezse nesne olarak dener. */
     suspend fun smsSend(number: String, text: String) {
-        val inner = JSONObject().put("phone_number", number).put("message_content", text)
+        val plain = SmsText.plain(text)
+        if (plain.isEmpty()) throw UbusException("Mesaj boş")
+        if (SmsText.length(plain) > SmsText.MAX) {
+            throw UbusException("Mesaj ${SmsText.length(plain)} karakter, en çok ${SmsText.MAX} olabilir")
+        }
+        val inner = JSONObject().put("phone_number", SmsText.number(number)).put("message_content", plain)
         val base = JSONObject().put("config_section", smsSection())
-        try {
+        val r = try {
             client.call("qmodem", "send_sms", JSONObject(base.toString()).put("params", inner.toString()))
         } catch (e: UbusException) {
             // Geçersiz bağımsız değişken (kod 2): metin biçimi reddedildi, mesaj gitmedi; nesne olarak dene.
             if (e.code != 2) throw e
             client.call("qmodem", "send_sms", JSONObject(base.toString()).put("params", inner))
         }
+        // qmodem gönderemeyince de çağrıyı başarılı sayar, sonucu status alanında bildirir ("1" gitti, "0" gitmedi).
+        if (r.optJSONObject("result")?.optString("status") == "0") throw UbusException("Modem mesajı gönderemedi")
     }
 
     /** SIM'den siler. qmodem'in delete_sms'i AW1000'de silmediği için modemdeki aw1k-smsdel (sms_tool) kullanılır. */

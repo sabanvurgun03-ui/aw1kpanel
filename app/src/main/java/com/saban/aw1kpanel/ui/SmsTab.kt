@@ -44,6 +44,7 @@ import com.saban.aw1kpanel.data.SmsMatcher
 import com.saban.aw1kpanel.data.SmsMessage
 import com.saban.aw1kpanel.data.SmsRef
 import com.saban.aw1kpanel.data.SmsRules
+import com.saban.aw1kpanel.data.SmsText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -52,7 +53,6 @@ import kotlinx.coroutines.delay
 private val SMS_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 /** Listede mesajlardan önceki kartlar: özet ve spam filtresi. */
 private const val SMS_HEADER_ITEMS = 2
-private val NUMBER_RE = Regex("^\\+?[0-9]{3,15}$")
 
 private fun smsTime(ts: Long): String =
     if (ts <= 0) "" else SMS_TIME.format(Instant.ofEpochSecond(ts).atZone(ZoneId.systemDefault()))
@@ -402,7 +402,7 @@ private fun SmsCard(
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = onCopy) { Text("Kopyala") }
-            if (NUMBER_RE.matches(m.sender)) TextButton(onClick = onReply, enabled = !busy) { Text("Yanıtla") }
+            if (SmsText.isNumber(m.sender)) TextButton(onClick = onReply, enabled = !busy) { Text("Yanıtla") }
             TextButton(onClick = onBlock, enabled = !busy) { Text("Engelle", color = Bad) }
             TextButton(onClick = onDelete, enabled = !busy) { Text("Sil", color = Bad) }
         }
@@ -414,7 +414,9 @@ private fun ComposeDialog(initialNumber: String, busy: Boolean, onSend: (String,
     var number by remember { mutableStateOf(initialNumber) }
     var text by remember { mutableStateOf("") }
     val cleaned = number.replace(" ", "")
-    val valid = NUMBER_RE.matches(cleaned) && text.isNotBlank()
+    val size = SmsText.length(SmsText.plain(text))
+    val tooLong = size > SmsText.MAX
+    val valid = SmsText.isNumber(cleaned) && size > 0 && !tooLong
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
         title = { Text("Yeni SMS") },
@@ -423,7 +425,7 @@ private fun ComposeDialog(initialNumber: String, busy: Boolean, onSend: (String,
                 OutlinedTextField(
                     value = number,
                     onValueChange = { number = it },
-                    label = { Text("Numara (+90…)") },
+                    label = { Text("Numara (05…)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth(),
@@ -436,9 +438,9 @@ private fun ComposeDialog(initialNumber: String, busy: Boolean, onSend: (String,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "${text.length} karakter",
+                    "$size / ${SmsText.MAX} karakter. Türkçe harfler ç → c gibi sade gider, emoji gitmez.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (tooLong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
