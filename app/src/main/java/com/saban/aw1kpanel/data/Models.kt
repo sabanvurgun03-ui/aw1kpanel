@@ -303,6 +303,11 @@ data class SysDetails(
 /** Gelen kutusundaki bir SMS. Uzun mesajlar parçalı gelir; aynı gönderen ve saatteki parçalar birleştirilir ([indexes] hepsini tutar). */
 data class SmsMessage(val indexes: List<Int>, val sender: String, val timestamp: Long, val text: String)
 
+/** Bildirimden açılacak mesaj; SIM'deki sıra numarası değişebildiği için saat + gönderenle bulunur. */
+data class SmsRef(val timestamp: Long, val sender: String) {
+    fun matches(m: SmsMessage) = m.timestamp == timestamp && m.sender == sender
+}
+
 /** SMS spam filtresi kuralları (modemde /etc/aw1k-sms.json). */
 data class SmsRules(
     val enabled: Boolean = false,

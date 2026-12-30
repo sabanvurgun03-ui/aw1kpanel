@@ -282,6 +282,9 @@ fun MainScreen(state: UiState, settings: AppSettings, vm: PanelViewModel) {
         }
     }
 
+    // SMS bildirimine dokunuldu: SMS sayfasına geç, mesajı sayfa kendisi bulur.
+    LaunchedEffect(state.smsOpen) { if (state.smsOpen != null) go(12) }
+
     // Alt sayfadan gelinen yere, sekmeden ana sayfaya döner; ana sayfadayken uygulamadan çıkar.
     BackHandler(enabled = page != 0) { back() }
     // Ana sayfada: ilk geri uyarı verir, 2 sn içinde ikinci geri uygulamadan çıkar.

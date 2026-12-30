@@ -16,6 +16,7 @@ import com.saban.aw1kpanel.data.PanelRepository
 import com.saban.aw1kpanel.data.SettingsStore
 import com.saban.aw1kpanel.data.SmsMatcher
 import com.saban.aw1kpanel.data.SmsMessage
+import com.saban.aw1kpanel.data.SmsRef
 import com.saban.aw1kpanel.data.SmsRules
 import com.saban.aw1kpanel.data.UbusClient
 import kotlinx.coroutines.CancellationException
@@ -157,15 +158,16 @@ class VpnWatchService : Service() {
     }
 
     private fun notifySms(m: SmsMessage) {
+        val id = SMS_ID_BASE + (m.timestamp % 1_000_000L).toInt()
         val n = Notification.Builder(this, CH_SMS)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle(m.sender.ifEmpty { "Yeni SMS" })
             .setContentText(m.text)
             .setStyle(Notification.BigTextStyle().bigText(m.text))
             .setAutoCancel(true)
-            .setContentIntent(openApp())
+            .setContentIntent(openSms(id, m))
             .build()
-        getSystemService(NotificationManager::class.java).notify(SMS_ID_BASE + (m.timestamp % 1_000_000L).toInt(), n)
+        getSystemService(NotificationManager::class.java).notify(id, n)
     }
 
     // ---- Bildirimler ----------------------------------------------------
@@ -192,6 +194,14 @@ class VpnWatchService : Service() {
         this,
         0,
         Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Bildirime dokununca o mesajı açar. İstek kodu mesaja özel: aynı olsaydı bildirimler birbirinin mesajını açardı. */
+    private fun openSms(id: Int, m: SmsMessage): PendingIntent = PendingIntent.getActivity(
+        this,
+        id,
+        MainActivity.smsIntent(this, SmsRef(m.timestamp, m.sender)),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

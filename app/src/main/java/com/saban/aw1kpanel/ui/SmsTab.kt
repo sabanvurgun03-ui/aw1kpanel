@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.saban.aw1kpanel.R
 import com.saban.aw1kpanel.data.SmsMatcher
 import com.saban.aw1kpanel.data.SmsMessage
+import com.saban.aw1kpanel.data.SmsRef
 import com.saban.aw1kpanel.data.SmsRules
 import java.time.Instant
 import java.time.ZoneId
@@ -48,6 +50,8 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 private val SMS_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+/** Listede mesajlardan önceki kartlar: özet ve spam filtresi. */
+private const val SMS_HEADER_ITEMS = 2
 private val NUMBER_RE = Regex("^\\+?[0-9]{3,15}$")
 
 private fun smsTime(ts: Long): String =
@@ -70,18 +74,36 @@ internal fun SmsTab(state: UiState, vm: PanelViewModel) {
     var compose by remember { mutableStateOf<String?>(null) } // null = kapalı; metin = alıcı numarası (boş olabilir)
     var ask by remember { mutableStateOf<Ask?>(null) }
 
-    // Sayfa açıkken 15 sn'de bir yenile.
-    LaunchedEffect(Unit) {
+    val list = state.sms
+    val target = state.smsOpen
+    val listState = rememberLazyListState()
+    var opened by remember { mutableStateOf<SmsRef?>(null) } // bildirimden açılan mesaj, renkli gösterilir
+
+    // Sayfa açıkken 15 sn'de bir yenile; bildirimden gelindiyse hemen, okunamazsa 3 sn sonra yeniden.
+    LaunchedEffect(target) {
         while (true) {
             vm.loadSms()
+            val now = vm.state.value
+            if (target != null && now.smsError == null && now.sms.orEmpty().none(target::matches)) {
+                vm.showMessage("Bu mesaj artık SIM'de yok")
+                vm.smsOpened()
+            }
             vm.loadSmsFilter()
-            delay(15000)
+            delay(if (target != null && now.smsError != null) 3000 else 15000)
+        }
+    }
+    LaunchedEffect(target, list) {
+        val i = if (target == null) -1 else list.orEmpty().indexOfFirst(target::matches)
+        if (i >= 0) {
+            opened = target
+            listState.scrollToItem(SMS_HEADER_ITEMS + i)
+            vm.smsOpened()
         }
     }
 
-    val list = state.sms
     val rules = state.smsFilter?.rules ?: SmsRules()
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -128,6 +150,7 @@ internal fun SmsTab(state: UiState, vm: PanelViewModel) {
             SmsCard(
                 m,
                 busy = state.smsBusy,
+                highlight = opened?.matches(m) == true,
                 filterReason = SmsMatcher.reason(rules, m.sender, m.text),
                 onCopy = { copyText(ctx, m.text) },
                 onReply = { compose = m.sender },
@@ -345,13 +368,14 @@ private fun ChipEditor(
 private fun SmsCard(
     m: SmsMessage,
     busy: Boolean,
+    highlight: Boolean,
     filterReason: String?,
     onCopy: () -> Unit,
     onReply: () -> Unit,
     onBlock: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    SectionCard {
+    SectionCard(brush = if (highlight) HeaderBrush else null) {
         Row(Modifier.fillMaxWidth()) {
             Text(
                 m.sender.ifEmpty { "Bilinmeyen" },

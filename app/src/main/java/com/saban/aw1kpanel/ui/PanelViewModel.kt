@@ -142,6 +142,8 @@ data class UiState(
     val logsError: String? = null,
     val sms: List<com.saban.aw1kpanel.data.SmsMessage>? = null,
     val smsError: String? = null,
+    /** Bildirimden açılması istenen mesaj; gösterilince null olur. */
+    val smsOpen: com.saban.aw1kpanel.data.SmsRef? = null,
     val smsBusy: Boolean = false,
     val smsFilter: com.saban.aw1kpanel.data.SmsFilterState? = null,
     val smsRun: com.saban.aw1kpanel.data.SmsRunResult? = null,
@@ -198,6 +200,14 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             _state.update { it.copy(smsError = friendly(e)) }
         }
+    }
+
+    fun openSms(ref: com.saban.aw1kpanel.data.SmsRef) {
+        _state.update { it.copy(smsOpen = ref) }
+    }
+
+    fun smsOpened() {
+        _state.update { it.copy(smsOpen = null) }
     }
 
     fun refreshSms() {

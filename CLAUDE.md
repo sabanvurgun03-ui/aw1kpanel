@@ -21,6 +21,7 @@ Commit/zip öncesi `app/build`, `build`, `.gradle` sil.
 - Görsel denetim: projenin geçici kopyasında Robolectric + Roborazzi ile `MainScreen` sahte `UiState` ile çizdirilir (depoya eklenmez).
 
 ## Yapılanlar (yeniden eskiye)
+- 0.73: SMS bildirimine dokununca o mesaj açılır: `MainActivity.smsIntent` (saat+gönderen, istek kodu mesaja özel) → `vm.openSms` → `UiState.smsOpen` → SMS sayfası mesaja kayar ve renkli gösterir. SmsTab'da mesajlardan önceki kart sayısı değişirse `SMS_HEADER_ITEMS` güncellenmeli. Robolectric ile denendi; telefonda doğrulanmadı.
 - 0.72: Band kilidi ana anahtarı kaldırıldı (herkese açık depoda düz yazıydı; kullanıcı isteği). Koda gömülü anahtar/şifre ekleme. Unutulursa "Şifremi unuttum" (`bandpw_write`, SSH ile okunur).
 - 0.71: Cihaz payı kartı 0.69'daki halkaya döndü (`ui/DeviceDonut.kt`; `DeviceShare.kt` kalktı), yalnız renk ve yazılar değişti. Kullanıcı 0.70'teki çubuk+liste ile üç seçeneği (büyük halka+kutular, sıralama çubukları, küçük halka+liste) beğenmedi: renkler, kalabalık, çok yer; bu kartı yeniden tasarlama.
 - 0.70: Veri sayfası (`ui/UsageTab.kt`): `DayChart` bir gün ikincinin 2,5 katını aşarsa o çubuğu kesik çizer (`chartTop`); seçili gün varsayılan bugün. Cihaz payı kartında ayrılan cihazlar `DeviceShares.left` ← `kediray stats` `others.list` (KediRay 1.22.3), aynı MAC'in eski IP'si cihaza eklenir. Onaylı tasarım; telefonda doğrulanmadı.
