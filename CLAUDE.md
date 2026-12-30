@@ -8,7 +8,7 @@ Repo: sabanvurgun03-ui/aw1kpanel — her push'ta GitHub Actions sürüm (tag = s
 - Sürümü kendin artır (`app/build.gradle.kts` + `ui/AboutTab.kt` + `RELEASE-NOTES-X.md`).
 - Teslimde yalnızca değişiklik SONRASI zip (`/tmp/claude-0/out/AW1KPanel.zip`, .git hariç) gönder.
 - Her şey responsive olsun. Tahmin etme, araştır ve kaynak göster; karar veremezsen sor.
-- Her değişiklikten sonra kullanıcının bilgisayarındaki `C:\Projeler\AW1KPanel\AW1K-PANEL-YAPILANLAR.md` belgesini de güncelle (sürüm, zaman çizelgesi, sorun/çözüm, doğrulama, git kaydı). Buluttaki kopya `/mnt/user-data/outputs/` içinde; bilgisayar bağlı değilse dosyayı gönder ve bağlanınca yaz. Depoya ekleme.
+- Her değişiklikten sonra kullanıcının bilgisayarındaki `C:\Users\Şaban\Desktop\AW1K-PANEL-YAPILANLAR.md` belgesini de güncelle (sürüm, zaman çizelgesi, sorun/çözüm, doğrulama, git kaydı). Buluttaki kopya `/mnt/user-data/outputs/` içinde; bilgisayar bağlı değilse dosyayı gönder ve bağlanınca yaz. Depoya ekleme.
 - İş bitince `/compact` hatırlat.
 
 ## Derleme
