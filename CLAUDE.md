@@ -22,6 +22,7 @@ Commit/zip öncesi `app/build`, `build`, `.gradle` sil.
 - Görsel denetim: projenin geçici kopyasında Robolectric + Roborazzi ile `MainScreen` sahte `UiState` ile çizdirilir (depoya eklenmez).
 
 ## Yapılanlar (yeniden eskiye)
+- 0.81: Veri sayfasına "Son 1 yıl" kutusu (`ui/UsageTab.kt` `YearTile`): bugün dahil son 12 ay, indirme/yükleme, günlük ortalama; kayıt bir yıldan yeniyse başlangıç tarihi yazar. Modem tarafı değişmedi (`aw1k-usage` 400 gün tutar). Bulutta çizdirildi; telefonda doğrulanmadı.
 - 0.80: SMS listesindeki sayı toplam mesaj değil okunmamış gelen (onaylı): `SmsThread.unread`, okunanlar `SettingsStore.smsRead(host)` (`SmsThreads.messageKey`, servisin `smsSeen` kaydından ayrı). Sohbet ekrandayken `vm.markSmsRead`; ilk okumada SIM'dekiler okunmuş sayılır. Bildirimden yanıt okundu yapmaz. Sahte modemle denendi; telefonda doğrulanmadı.
 - 0.79: SMS sohbetinde gönderilen balonun altında "Gönderildi" (onaylı tasarım): yalnız `SentSms.confirmed` (şebeke kabulü, +CMGS; teslim değil). 0.78 ve öncesinin kayıtlarında yazmaz, çünkü 0.75 gitmeyeni de kaydediyordu. Bulutta çizdirildi; telefonda doğrulanmadı.
 - 0.78: SMS sohbet başlığında üç nokta yerine Engelle ve Sil düğmeleri (`SmsThreadScreen.kt` `HeadButton`, onaylı tasarım); 360dp'den dar ekranda avatar gizlenir. Bulutta çizdirildi; telefonda doğrulanmadı.

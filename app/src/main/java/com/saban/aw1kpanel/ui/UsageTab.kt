@@ -116,6 +116,11 @@ internal fun UsageTab(usage: UsageData?, trafficDays: List<TrafficDay> = emptyLi
     val week = sum(today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), today)
     val month = sum(today.withDayOfMonth(1), today)
 
+    // Bugün dahil son 12 ay. Modem 400 günlük kayıt tutar; kayıt daha yeniyse ilk kayıtlı günden sayılır.
+    val yearFrom = today.minusYears(1).plusDays(1)
+    val year = sum(yearFrom, today)
+    val firstDay = byDate.keys.filter { !it.isAfter(today) }.minOrNull() ?: today
+
     val bars = (13 downTo 0).map { i -> today.minusDays(i.toLong()).let { d -> d to Use(byDate[d]?.rx ?: 0L, byDate[d]?.tx ?: 0L) } }
     var picked by remember { mutableStateOf<LocalDate?>(null) }
     val selected = picked?.takeIf { p -> bars.any { it.first == p } } ?: today
@@ -149,6 +154,8 @@ internal fun UsageTab(usage: UsageData?, trafficDays: List<TrafficDay> = emptyLi
                     second = { m -> PeriodTile("Bu ay", month, m) },
                     need = 270.dp,
                 )
+                Spacer(Modifier.height(10.dp))
+                YearTile(year, maxOf(yearFrom, firstDay), today, full = !firstDay.isAfter(yearFrom))
             }
         }
         item {
@@ -218,6 +225,33 @@ private fun PeriodTile(label: String, u: Use, modifier: Modifier) {
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ValueUnit(formatBytes(u.total), 21)
+    }
+}
+
+/** Son 1 yılın toplamı. [full] değilse kayıt bir yıldan yenidir, başlangıç günü yazılır. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun YearTile(u: Use, from: LocalDate, today: LocalDate, full: Boolean) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val days = (today.toEpochDay() - from.toEpochDay() + 1).coerceAtLeast(1)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Son 1 yıl", style = MaterialTheme.typography.labelMedium, color = soft)
+        ValueUnit(formatBytes(u.total), 21)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            DownUp(u, modifier = Modifier.padding(end = 12.dp))
+            Text("günde ort. ${formatBytes(u.total / days)}", style = MaterialTheme.typography.bodyMedium, color = soft)
+        }
+        if (!full) Text(
+            "Kayıt ${from.dayOfMonth} ${AYLAR[from.monthValue - 1]} ${from.year} tarihinde başladı, toplam o günden beridir.",
+            style = MaterialTheme.typography.bodySmall, color = soft,
+        )
     }
 }
 
